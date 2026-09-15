@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin Console | Sentinel</title>
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- ADDED: Leaflet CSS for the Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
     <style>
       ::-webkit-scrollbar {
         width: 8px;
@@ -268,11 +272,35 @@
         </div>
       </div>
 
-      <!-- Global Device Registry -->
+      <!-- Global Device Registry & Map -->
       <div class="mb-12">
-        <h2 class="text-lg font-bold mb-4 text-white tracking-wide">
-          Global Hardware Registry
-        </h2>
+        <!-- ADDED: Flex container to align title and button nicely -->
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-white tracking-wide">
+            Global Hardware Registry
+          </h2>
+          <button
+            onclick="toggleFleetMap()"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold uppercase tracking-widest py-2 px-4 rounded-lg transition-colors shadow-[0_0_15px_rgba(79,70,229,0.3)] border border-indigo-500/50 flex items-center space-x-2"
+          >
+            <span>🌍 Visualise Global Fleet</span>
+          </button>
+        </div>
+
+        <!-- ADDED: The hidden Map Container -->
+        <div id="fleetMapWrapper" style="display: none; margin-bottom: 24px">
+          <div
+            id="adminFleetMap"
+            style="
+              height: 500px;
+              width: 100%;
+              border-radius: 16px;
+              border: 1px solid rgba(63, 63, 70, 0.5);
+              z-index: 10;
+            "
+          ></div>
+        </div>
+
         <div
           class="bg-zinc-900/40 backdrop-blur-2xl rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.2)] border border-zinc-700/50 overflow-hidden"
         >
@@ -321,7 +349,6 @@
                     >
                   </td>
                   <td class="p-5 text-right">
-                    <!-- THE UPDATED BUTTON: No form tag, fires JS directly -->
                     <button
                       type="button"
                       onclick="deleteDevice('{{ device.device_id }}', this)"
@@ -403,6 +430,75 @@
           }
         } catch (error) {
           showToast("Network error. Unable to purge node.", true);
+        }
+      }
+    </script>
+
+    <!-- ADDED: Leaflet JS Library -->
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <!-- ADDED: Map Toggle Logic -->
+    <script>
+      var mapInitialized = false;
+      var fleetMap;
+
+      function toggleFleetMap() {
+        var wrapper = document.getElementById("fleetMapWrapper");
+
+        if (wrapper.style.display === "none") {
+          wrapper.style.display = "block";
+
+          if (!mapInitialized) {
+            // Initialize map (Centered on Switzerland coordinates: 46.2, 6.1)
+            fleetMap = L.map("adminFleetMap").setView([46.2044, 6.1432], 4);
+
+            // Professional dark-themed map layer to match your UI
+            L.tileLayer(
+              "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+              {
+                attribution: "&copy; OpenStreetMap contributors",
+              }
+            ).addTo(fleetMap);
+
+            // Load data from Python safely
+            var devicesData = {{ all_devices_json | safe }};
+            var bounds = [];
+
+            devicesData.forEach(function (device) {
+              if (device.latitude && device.longitude) {
+                var marker = L.marker([device.latitude, device.longitude]).addTo(fleetMap);
+
+                // Styled popup box
+                var popupHtml = `
+                    <div style="font-family: sans-serif; color: #18181b;">
+                        <strong style="font-size: 14px;">${device.device_name}</strong><br>
+                        <span style="font-size: 11px; color: #52525b;">${device.device_id}</span><br>
+                        <hr style="margin: 5px 0; border: 0; border-top: 1px solid #e4e4e7;">
+                        <strong>Owner:</strong> ${device.owner_email}<br>
+                        <strong>Battery:</strong> ${device.battery_level}%<br>
+                        <strong>Last Seen:</strong> ${device.timestamp}
+                    </div>
+                `;
+                marker.bindPopup(popupHtml);
+                bounds.push([device.latitude, device.longitude]);
+              }
+            });
+
+            // Auto-zoom to show all devices
+            if (bounds.length > 0) {
+              fleetMap.fitBounds(bounds, { padding: [40, 40] });
+            }
+            mapInitialized = true;
+          }
+
+          // Force Leaflet to recalculate size after the hidden div opens (crucial fix)
+          setTimeout(() => {
+            fleetMap.invalidateSize();
+          }, 200);
+
+        } else {
+          // Hide it if clicked again
+          wrapper.style.display = "none";
         }
       }
     </script>

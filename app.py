@@ -15,10 +15,15 @@ app.secret_key = os.urandom(24)
 DB_HOST = os.environ.get("DB_HOST", "db")
 DB_NAME = os.environ.get("POSTGRES_DB", "sentinel_data")
 DB_USER = os.environ.get("POSTGRES_USER", "sentinel_admin")
-DB_PASS = os.environ.get("POSTGRES_PASSWORD", "secure_password_123")
+DB_PASS = os.environ.get("POSTGRES_PASSWORD", "secure_password")
 
-# Discord Webhook URL 
-DISCORD_WEBHOOK_URL = "https://discordapp.com/api/webhooks/1543228121614917702/OhTaAvNl8rXkk84bgGkkzh0vkNCxcfP4LKBDhc5BTJ1mUhicbv51kDhCsb0PV5IzfC6E"
+# --- ADMIN CONFIGURATION ---
+DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@localhost.com").lower()
+ADMIN_PASS = os.environ.get("ADMIN_PASS", "admin123")
+ADMIN_NAME = os.environ.get("ADMIN_NAME", "System Admin")
+ADMIN_PHONE = os.environ.get("ADMIN_PHONE", "+0000000000")
+ADMIN_PLACE = os.environ.get("ADMIN_PLACE", "HQ")
 
 def send_alert(message):
     """Sends a real-time alert to Discord with a disguised User-Agent to bypass bot filters."""
@@ -101,13 +106,13 @@ def init_db():
     
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT id FROM users WHERE email = %s", ('admin@barakaberenge.com',))
+    cur.execute("SELECT id FROM users WHERE email = %s", (ADMIN_EMAIL,))
     if not cur.fetchone():
-        hashed_pw = generate_password_hash('admin123')
+        hashed_pw = generate_password_hash(ADMIN_PASS)
         cur.execute("""
             INSERT INTO users (email, password_hash, account_tier, full_name, prefix, phone_number, place_of_stay)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """, ('admin@barakaberenge.com', hashed_pw, 'premium', 'Baraka Berenge', 'Eng.', '+254700000000', 'Nairobi, Kenya'))
+        """, (ADMIN_EMAIL, hashed_pw, 'premium', ADMIN_NAME, 'Eng.', ADMIN_PHONE, ADMIN_PLACE))
         conn.commit()
     cur.close()
     conn.close()
@@ -260,7 +265,7 @@ def login():
         if user and check_password_hash(user['password_hash'], password):
             session['user_id'] = user['id']
             session['email'] = user['email']
-            if user['email'].lower() == 'admin@barakaberenge.com':
+            if user['email'].lower() == ADMIN_EMAIL:
                 return redirect(url_for('admin_dashboard'))
             else:
                 return redirect(url_for('dashboard'))
@@ -293,29 +298,47 @@ def enroll():
 # ---ADMIN ROUTES ---
 @app.route('/admin')
 def admin_dashboard():
-    if 'user_id' not in session or session.get('email', '').lower() != 'admin@barakaberenge.com':
+    if 'user_id' not in session or session.get('email', '').lower() != ADMIN_EMAIL:
         return redirect(url_for('dashboard'))
+    
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
     cur.execute("SELECT id, prefix, full_name, email, phone_number, place_of_stay, account_tier, created_at FROM users ORDER BY created_at DESC")
     users = cur.fetchall()
+    
+    # ADDED: latitude and longitude to the SQL query
     cur.execute('''
         SELECT d.device_id, d.device_name, d.api_key, u.email as owner_email, 
-               t.battery_level, t.timestamp, t.ip_address
+               t.battery_level, t.timestamp, t.ip_address, t.latitude, t.longitude
         FROM devices d
         JOIN users u ON d.user_id = u.id
         LEFT JOIN LATERAL (
-            SELECT battery_level, timestamp, ip_address FROM telemetry WHERE device_id = d.device_id ORDER BY timestamp DESC LIMIT 1
+            SELECT battery_level, timestamp, ip_address, latitude, longitude 
+            FROM telemetry WHERE device_id = d.device_id ORDER BY timestamp DESC LIMIT 1
         ) t ON true ORDER BY d.created_at DESC
     ''')
     all_devices = cur.fetchall()
+    
+    # ADDED: Convert the data into JSON so Leaflet JS can read it
+    devices_list = []
+    for row in all_devices:
+        d = dict(row)
+        d['timestamp'] = d['timestamp'].strftime('%Y-%m-%d %H:%M:%S') if d['timestamp'] else 'Never'
+        d['created_at'] = None 
+        if d['latitude'] is not None:
+            d['latitude'] = float(d['latitude'])
+        if d['longitude'] is not None:
+            d['longitude'] = float(d['longitude'])
+        devices_list.append(d)
+        
     cur.close()
     conn.close()
-    return render_template('admin.html', users=users, devices=all_devices)
+    
+    return render_template('admin.html', users=users, devices=all_devices, all_devices_json=json.dumps(devices_list))
 
 @app.route('/admin/delete_user/<int:user_id>', methods=['POST'])
 def admin_delete_user(user_id):
-    if 'user_id' not in session or session.get('email', '').lower() != 'admin@barakaberenge.com':
+    if 'user_id' not in session or session.get('email', '').lower() != ADMIN_EMAIL:
         return redirect(url_for('dashboard'))
     conn = get_db_connection()
     cur = conn.cursor()
@@ -327,7 +350,7 @@ def admin_delete_user(user_id):
 
 @app.route('/admin/delete_device/<device_id>', methods=['POST'])
 def admin_delete_device(device_id):
-    if 'user_id' not in session or session.get('email', '').lower() != 'admin@barakaberenge.com':
+    if 'user_id' not in session or session.get('email', '').lower() != ADMIN_EMAIL:
         return redirect(url_for('dashboard'))
     conn = get_db_connection()
     cur = conn.cursor()
@@ -339,7 +362,7 @@ def admin_delete_device(device_id):
 
 @app.route('/admin/user/<int:user_id>')
 def admin_user_detail(user_id):
-    if 'user_id' not in session or session.get('email', '').lower() != 'admin@barakaberenge.com':
+    if 'user_id' not in session or session.get('email', '').lower() != ADMIN_EMAIL:
         return redirect(url_for('dashboard'))
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)

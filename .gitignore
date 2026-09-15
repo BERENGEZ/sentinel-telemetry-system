@@ -5,6 +5,6 @@
 __pycache__/
 *.pyc
 
-# Ignore virtual environments (if you have one)
+# Ignore virtual environments
 venv/actions-runner/
 .env

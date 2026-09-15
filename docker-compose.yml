@@ -17,11 +17,14 @@ services:
     restart: always
     ports:
       - "5000:5000"
+    env_file:
+      - .env # <-- THIS IS THE MAGIC BRIDGE! It injects all admin/discord secrets into the container.
     environment:
       - DB_HOST=db
-      - DB_NAME=${DB_NAME}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
+      # We explicitly map these three because app.py expects them to start with 'POSTGRES_'
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
     depends_on:
       - db
 
