@@ -34,18 +34,12 @@
         });
       }
 
-      // THE MAGIC: Read the user's OS choice and show only that block
       document.addEventListener("DOMContentLoaded", () => {
-        // Default to windows if they bypass the flow
         const targetOs = sessionStorage.getItem("target_os") || "windows";
-
-        // Unhide the specific block they chose
         const activeBlock = document.getElementById(targetOs + "-block");
         if (activeBlock) {
           activeBlock.classList.remove("hidden");
         }
-
-        // Clean memory
         sessionStorage.removeItem("target_os");
       });
     </script>
@@ -105,17 +99,19 @@
         </div>
       </div>
 
-      <!-- Windows Block (Hidden by default) -->
+      <!-- Windows Block -->
       <div id="windows-block" class="hidden animate-fade-in space-y-6">
         <div class="space-y-2">
           <h3 class="font-bold text-white text-lg flex items-center space-x-2">
             <span class="text-xl">🪟</span>
-            <span>Windows Background Agent</span>
+            <span>Windows Enterprise Background Agent</span>
           </h3>
           <p class="text-sm text-zinc-400 font-medium">
-            Open <strong class="text-zinc-200">PowerShell</strong> as
-            Administrator, paste the payload below, and press Enter to deploy
-            the silent telemetry script.
+            Open
+            <strong class="text-zinc-200">PowerShell as Administrator</strong>,
+            paste the payload below, and press Enter. Runs under
+            <code class="text-indigo-400">NT AUTHORITY\SYSTEM</code> with
+            battery restrictions disabled.
           </p>
         </div>
         <div
@@ -142,37 +138,48 @@
               class="text-emerald-400 font-mono text-xs whitespace-pre"
               id="code-win"
             >
-$dir = "$env:LOCALAPPDATA\Sentinel"; if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }; $script = "$dir\tracker.ps1"; @'
+$dir = "$env:ProgramData\Sentinel"; if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }; $script = "$dir\tracker.ps1"; @'
 $API_KEY = "{{ api_key }}"
 $URL = "https://sentinel.barakaberenge.com/api/heartbeat"
-$batt = Get-WmiObject -Class Win32_Battery -ErrorAction SilentlyContinue
-$battery = if ($batt) { $batt.EstimatedChargeRemaining } else { 100 }
+$batt = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
+$battery = if ($batt) { [int]$batt.EstimatedChargeRemaining } else { 100 }
 Add-Type -AssemblyName System.Device
-$geo = New-Object System.Device.Location.GeoCoordinateWatcher
+$geo = New-Object System.Device.Location.GeoCoordinateWatcher(1)
 $geo.Start()
-$watchTimeout = [System.Diagnostics.Stopwatch]::StartNew()
-while (($geo.Status -ne 'Ready') -and ($watchTimeout.Elapsed.TotalSeconds -lt 5)) { Start-Sleep -Milliseconds 200 }
-$loc = $geo.Position.Location
-$lat = if ($loc.IsUnknown) { 0 } else { $loc.Latitude }
-$lon = if ($loc.IsUnknown) { 0 } else { $loc.Longitude }
-$payload = @{ latitude = $lat; longitude = $lon; battery_level = [int]$battery } | ConvertTo-Json
-Invoke-RestMethod -Uri $URL -Method Post -Headers @{ "X-API-Key" = $API_KEY; "Content-Type" = "application/json" } -Body $payload
-'@ | Set-Content -Path $script -Encoding UTF8; schtasks /create /tn "SentinelTelemetry" /tr "powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File \"$script\"" /sc minute /mo 5 /f; powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "$script"; Write-Host "Sentinel Agent installed successfully." -ForegroundColor Green</pre
+$timeout = [System.Diagnostics.Stopwatch]::StartNew()
+while (($geo.Status -ne 'Ready') -and ($timeout.Elapsed.TotalSeconds -lt 12)) { Start-Sleep -Milliseconds 250 }
+$lat = 0; $lon = 0
+if ($geo.Position.Location.IsUnknown -eq $false) {
+    $lat = [double]$geo.Position.Location.Latitude
+    $lon = [double]$geo.Position.Location.Longitude
+} else {
+    try {
+        $ipInfo = Invoke-RestMethod -Uri "https://ipinfo.io/json" -TimeoutSec 5 -ErrorAction SilentlyContinue
+        if ($ipInfo -and $ipInfo.loc) {
+            $coords = $ipInfo.loc -split ','
+            $lat = [double]$coords[0]; $lon = [double]$coords[1]
+        }
+    } catch {}
+}
+$geo.Dispose()
+$payload = @{ latitude = $lat; longitude = $lon; battery_level = $battery } | ConvertTo-Json
+try { Invoke-RestMethod -Uri $URL -Method Post -Headers @{ "X-API-Key" = $API_KEY; "Content-Type" = "application/json" } -Body $payload -TimeoutSec 10 } catch {}
+'@ | Set-Content -Path $script -Encoding UTF8 -Force; $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""; $triggerBoot = New-ScheduledTaskTrigger -AtStartup; $triggerRep = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5); $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Minutes 2); Unregister-ScheduledTask -TaskName "SentinelTelemetry" -Confirm:$false -ErrorAction SilentlyContinue; Register-ScheduledTask -TaskName "SentinelTelemetry" -Action $action -Trigger @($triggerBoot, $triggerRep) -Settings $settings -User "NT AUTHORITY\SYSTEM" -RunLevel Highest | Out-Null; powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "$script"; Write-Host "Sentinel Enterprise Agent installed and running under SYSTEM context." -ForegroundColor Green</pre
             >
           </div>
         </div>
       </div>
 
-      <!-- Mac/Linux Block (Hidden by default) -->
+      <!-- Linux Block -->
       <div id="mac-block" class="hidden animate-fade-in space-y-6">
         <div class="space-y-2">
           <h3 class="font-bold text-white text-lg flex items-center space-x-2">
-            <span class="text-xl">🍏</span> <span>Unix/Mac Cron Agent</span>
+            <span class="text-xl">🐧</span> <span>Linux Systemd Daemon</span>
           </h3>
           <p class="text-sm text-zinc-400 font-medium">
             Open <strong class="text-zinc-200">Terminal</strong>, paste the
-            script injection below, and execute to configure the automated cron
-            job.
+            script below, and run it. Uses Wi-Fi triangulation with IP fallback
+            and registers as a persistent systemd timer.
           </p>
         </div>
         <div
@@ -201,133 +208,228 @@ Invoke-RestMethod -Uri $URL -Method Post -Headers @{ "X-API-Key" = $API_KEY; "Co
             >
 mkdir -p ~/.sentinel && cat << 'EOF' > ~/.sentinel/tracker.sh
 #!/bin/bash
-LOC=$(curl -s https://ipinfo.io/json)
-LAT=$(echo "$LOC" | grep -o '"loc": "[^"]*' | cut -d'"' -f4 | cut -d',' -f1)
-LON=$(echo "$LOC" | grep -o '"loc": "[^"]*' | cut -d'"' -f4 | cut -d',' -f2)
-BATT=$(pmset -g batt 2>/dev/null | grep -Eo "[0-9]+%" | tr -d '%' | head -1)
-[ -z "$BATT" ] && BATT=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
-BATT=${BATT:-100}
-curl -s -X POST https://sentinel.barakaberenge.com/api/heartbeat -H "X-API-Key: {{ api_key }}" -H "Content-Type: application/json" -d "{\"latitude\": ${LAT:-0}, \"longitude\": ${LON:-0}, \"battery_level\": $BATT}"
+BATT=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
+[ -z "$BATT" ] && BATT=100
+LAT=0; LON=0
+if command -v /usr/libexec/geoclue-2.0/demos/where-am-i &>/dev/null; then
+    LOC_OUT=$(/usr/libexec/geoclue-2.0/demos/where-am-i 2>/dev/null)
+    LAT=$(echo "$LOC_OUT" | awk -F': ' '/Latitude/ {print $2}' | tr -d ' °')
+    LON=$(echo "$LOC_OUT" | awk -F': ' '/Longitude/ {print $2}' | tr -d ' °')
+fi
+if [ -z "$LAT" ] || [ "$LAT" = "0" ]; then
+    LOC=$(curl -s --max-time 5 https://ipinfo.io/json 2>/dev/null)
+    COORDS=$(echo "$LOC" | grep -o '"loc": "[^"]*' | cut -d'"' -f4)
+    LAT=$(echo "$COORDS" | cut -d',' -f1)
+    LON=$(echo "$COORDS" | cut -d',' -f2)
+fi
+LAT=${LAT:-0}; LON=${LON:-0}
+curl -s --max-time 10 -X POST https://sentinel.barakaberenge.com/api/heartbeat \
+  -H "X-API-Key: {{ api_key }}" \
+  -H "Content-Type: application/json" \
+  -d "{\"latitude\": ${LAT}, \"longitude\": ${LON}, \"battery_level\": ${BATT}}" >/dev/null 2>&1
 EOF
-chmod +x ~/.sentinel/tracker.sh && (crontab -l 2>/dev/null | grep -v "tracker.sh"; echo "*/5 * * * * ~/.sentinel/tracker.sh >/dev/null 2>&1") | crontab - && ~/.sentinel/tracker.sh &
-echo "Sentinel Cron Job active."</pre
+chmod +x ~/.sentinel/tracker.sh
+mkdir -p ~/.config/systemd/user
+cat << 'EOF' > ~/.config/systemd/user/sentinel.service
+[Unit]
+Description=Sentinel Device Telemetry Agent
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.sentinel/tracker.sh
+EOF
+cat << 'EOF' > ~/.config/systemd/user/sentinel.timer
+[Unit]
+Description=Run Sentinel Tracker every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now sentinel.timer
+loginctl enable-linger $USER 2>/dev/null
+~/.sentinel/tracker.sh
+echo "Sentinel Linux Background Daemon Active."</pre
             >
           </div>
         </div>
       </div>
 
-      <!-- Mobile Block (Hidden by default) -->
+      <!-- Mobile Block -->
       <div id="mobile-block" class="hidden animate-fade-in space-y-6">
         <h3
           class="font-bold text-white text-lg flex items-center space-x-2 mb-2"
         >
           <span class="text-xl">📱</span>
-          <span>Mobile Configuration (iOS & Android)</span>
+          <span>Mobile Device Setup (iOS & Android)</span>
         </h3>
-        <p
-          class="text-sm text-zinc-400 font-medium border-l-4 border-indigo-500 pl-4 py-1 bg-indigo-500/5 rounded-r-lg"
-        >
-          Native Flutter Application is currently in development. Use the
-          temporary macro workarounds below.
-        </p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <!-- Android Setup Card -->
           <div
-            class="bg-zinc-950/50 border border-zinc-800 rounded-2xl p-6 shadow-sm"
+            class="bg-zinc-950/50 border border-zinc-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between"
           >
-            <div
-              class="flex items-center space-x-3 mb-4 border-b border-zinc-800 pb-3"
-            >
-              <span class="text-zinc-200 font-extrabold text-base tracking-wide"
-                >Android (Automate)</span
+            <div>
+              <div
+                class="flex items-center space-x-3 mb-4 border-b border-zinc-800 pb-3"
               >
-            </div>
-            <ol
-              class="text-sm text-zinc-400 font-medium space-y-3 list-decimal list-inside"
-            >
-              <li>
-                Install <strong class="text-zinc-200">Automate</strong> (by
-                LlamaLab).
-              </li>
-              <li>
-                Create Flow: Add
-                <strong class="text-zinc-200">Delay</strong> (5m) & loop it.
-              </li>
-              <li>
-                Add <strong class="text-zinc-200">Location get</strong> &
-                <strong class="text-zinc-200">Battery level?</strong>
-              </li>
-              <li>
-                Add <strong class="text-zinc-200">HTTP request</strong>:
-                <ul class="ml-6 mt-2 space-y-1 list-disc text-xs text-zinc-500">
-                  <li>Method: <strong class="text-indigo-400">POST</strong></li>
-                  <li>
-                    URL:
-                    <strong class="text-indigo-400 break-all"
-                      >https://sentinel.barakaberenge.com/api/heartbeat</strong
-                    >
-                  </li>
-                </ul>
-              </li>
-              <li>
-                Headers (Dictionary):
-                <div
-                  class="bg-zinc-900 p-2 rounded-lg font-mono text-[10px] text-cyan-400 mt-2 overflow-x-auto whitespace-nowrap border border-zinc-800"
+                <span
+                  class="text-emerald-400 font-extrabold text-base tracking-wide"
+                  >Android (Automate App)</span
                 >
-                  {"Content-Type": "application/json", "X-API-Key": "{{ api_key
-                  }}"}
-                </div>
-              </li>
-            </ol>
+              </div>
+              <ol
+                class="text-xs text-zinc-400 font-medium space-y-3 list-decimal list-inside leading-relaxed"
+              >
+                <li>
+                  Install <strong class="text-zinc-200">Automate</strong> (by
+                  LlamaLab) from Google Play.
+                </li>
+                <li>
+                  Tap <strong class="text-zinc-200">+</strong> to create a Flow.
+                  Add these 4 blocks:
+                </li>
+                <li>
+                  <strong class="text-zinc-200">Location get:</strong> Set Fix
+                  to <span class="text-indigo-400">Exact</span>. Set Latitude to
+                  variable <code class="text-amber-300">lat</code>, Longitude to
+                  <code class="text-amber-300">lon</code>.
+                </li>
+                <li>
+                  <strong class="text-zinc-200">Battery level?:</strong> Set
+                  Battery Level to variable
+                  <code class="text-amber-300">batt</code>.
+                </li>
+                <li>
+                  <strong class="text-zinc-200">HTTP request:</strong>
+                  <ul class="ml-5 mt-1 space-y-1 list-disc text-zinc-500">
+                    <li>
+                      URL:
+                      <code class="text-indigo-400 break-all"
+                        >https://sentinel.barakaberenge.com/api/heartbeat</code
+                      >
+                    </li>
+                    <li>
+                      Method: <strong class="text-zinc-300">POST</strong> |
+                      Type: <strong class="text-zinc-300">JSON</strong>
+                    </li>
+                    <li>
+                      Content:
+                      <code class="text-cyan-400"
+                        >{"latitude": lat, "longitude": lon, "battery_level":
+                        round(batt * 100)}</code
+                      >
+                    </li>
+                    <li>
+                      Headers:
+                      <code class="text-cyan-400"
+                        >{"X-API-Key": "{{ api_key }}"}</code
+                      >
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <strong class="text-zinc-200">Delay:</strong> Set Duration to
+                  <code class="text-zinc-300">300s</code>.
+                </li>
+                <li>
+                  Wire: Beginning &rarr; Location &rarr; Battery &rarr; HTTP
+                  &rarr; Delay &rarr; back to Location.
+                </li>
+              </ol>
+            </div>
+            <div
+              class="mt-4 pt-3 border-t border-zinc-900 text-[10px] text-zinc-500 font-mono"
+            >
+              Grant location permission as "Allow all the time".
+            </div>
           </div>
 
+          <!-- iOS Setup Card -->
           <div
-            class="bg-zinc-950/50 border border-zinc-800 rounded-2xl p-6 shadow-sm"
+            class="bg-zinc-950/50 border border-zinc-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between"
           >
-            <div
-              class="flex items-center space-x-3 mb-4 border-b border-zinc-800 pb-3"
-            >
-              <span class="text-zinc-200 font-extrabold text-base tracking-wide"
-                >iOS (Shortcuts)</span
+            <div>
+              <div
+                class="flex items-center space-x-3 mb-4 border-b border-zinc-800 pb-3"
               >
+                <span
+                  class="text-indigo-400 font-extrabold text-base tracking-wide"
+                  >iOS (Apple Shortcuts)</span
+                >
+              </div>
+              <ol
+                class="text-xs text-zinc-400 font-medium space-y-3 list-decimal list-inside leading-relaxed"
+              >
+                <li>
+                  Open <strong class="text-zinc-200">Shortcuts</strong> app
+                  &rarr; Tap <strong class="text-zinc-200">+</strong> to create
+                  shortcut.
+                </li>
+                <li>
+                  Add action:
+                  <strong class="text-zinc-200">Get Current Location</strong>
+                  (Set accuracy to <span class="text-indigo-400">Best</span>).
+                </li>
+                <li>
+                  Add action:
+                  <strong class="text-zinc-200">Get Battery Level</strong>.
+                </li>
+                <li>
+                  Add action:
+                  <strong class="text-zinc-200">Get Contents of URL</strong>:
+                  <ul class="ml-5 mt-1 space-y-1 list-disc text-zinc-500">
+                    <li>
+                      URL:
+                      <code class="text-indigo-400 break-all"
+                        >https://sentinel.barakaberenge.com/api/heartbeat</code
+                      >
+                    </li>
+                    <li>Method: <strong class="text-zinc-300">POST</strong></li>
+                    <li>
+                      Headers: Add
+                      <code class="text-zinc-300">X-API-Key</code> =
+                      <code class="text-indigo-400">{{ api_key }}</code>
+                    </li>
+                    <li>
+                      Body: <strong class="text-zinc-300">JSON</strong> with 3
+                      Number fields:
+                      <div
+                        class="ml-2 font-mono text-[10px] text-cyan-400 mt-1"
+                      >
+                        latitude = Current Location (Latitude)<br />
+                        longitude = Current Location (Longitude)<br />
+                        battery_level = Battery Level
+                      </div>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  Save as <strong class="text-zinc-200">Sentinel Ping</strong>.
+                </li>
+                <li>
+                  Go to <strong class="text-zinc-200">Automation</strong> tab
+                  &rarr; create automation for
+                  <strong class="text-zinc-200"
+                    >Charger / Disconnect Wi-Fi</strong
+                  >
+                  &rarr; set to run
+                  <strong class="text-indigo-400">Sentinel Ping</strong> without
+                  asking.
+                </li>
+              </ol>
             </div>
-            <ol
-              class="text-sm text-zinc-400 font-medium space-y-3 list-decimal list-inside"
+            <div
+              class="mt-4 pt-3 border-t border-zinc-900 text-[10px] text-zinc-500 font-mono"
             >
-              <li>
-                Open <strong class="text-zinc-200">Shortcuts</strong> ->
-                <strong class="text-zinc-200">Automation</strong>.
-              </li>
-              <li>Create Personal Automation (Time of Day).</li>
-              <li>
-                Action 1:
-                <strong class="text-zinc-200">Get Current Location</strong>.
-              </li>
-              <li>
-                Action 2:
-                <strong class="text-zinc-200">Get Battery Level</strong>.
-              </li>
-              <li>
-                Action 3:
-                <strong class="text-zinc-200">Get Contents of URL</strong>:
-                <ul class="ml-6 mt-2 space-y-1 list-disc text-xs text-zinc-500">
-                  <li>Method: <strong class="text-indigo-400">POST</strong></li>
-                  <li>
-                    URL:
-                    <strong class="text-indigo-400 break-all"
-                      >https://sentinel.barakaberenge.com/api/heartbeat</strong
-                    >
-                  </li>
-                  <li>
-                    Header:
-                    <strong class="text-zinc-200"
-                      >X-API-Key: {{ api_key }}</strong
-                    >
-                  </li>
-                  <li>Body: Map Battery, Lat, and Long.</li>
-                </ul>
-              </li>
-            </ol>
+              Triggers automatically on charger/network change.
+            </div>
           </div>
         </div>
       </div>

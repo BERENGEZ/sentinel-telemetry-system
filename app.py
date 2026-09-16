@@ -9,21 +9,22 @@ import urllib.request
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24) 
+# Fetches the secure key from Docker. If it fails, uses a safe fallback so it doesn't crash.
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "fallback_sentinel_dev_key_99")
 
 # --- CONFIGURATION ---
 DB_HOST = os.environ.get("DB_HOST", "db")
-DB_NAME = os.environ.get("POSTGRES_DB", "sentinel_data")
-DB_USER = os.environ.get("POSTGRES_USER", "sentinel_admin")
-DB_PASS = os.environ.get("POSTGRES_PASSWORD", "secure_password")
+DB_NAME = os.environ.get("POSTGRES_DB", "")
+DB_USER = os.environ.get("POSTGRES_USER", "")
+DB_PASS = os.environ.get("POSTGRES_PASSWORD", "")
 
 # --- ADMIN CONFIGURATION ---
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@localhost.com").lower()
-ADMIN_PASS = os.environ.get("ADMIN_PASS", "admin123")
-ADMIN_NAME = os.environ.get("ADMIN_NAME", "System Admin")
-ADMIN_PHONE = os.environ.get("ADMIN_PHONE", "+0000000000")
-ADMIN_PLACE = os.environ.get("ADMIN_PLACE", "HQ")
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").lower()
+ADMIN_PASS = os.environ.get("ADMIN_PASS", "")
+ADMIN_NAME = os.environ.get("ADMIN_NAME", "")
+ADMIN_PHONE = os.environ.get("ADMIN_PHONE", "")
+ADMIN_PLACE = os.environ.get("ADMIN_PLACE", "")
 
 def send_alert(message):
     """Sends a real-time alert to Discord with a disguised User-Agent to bypass bot filters."""
@@ -132,26 +133,49 @@ def index():
 def dashboard():
     if 'user_id' not in session:
         return redirect(url_for('login'))
+        
+    email = session.get('email', '').lower()
+    
+    # We fetch this from the environment for enterprise security, just like the Secret Key!
+    admin_email = os.environ.get("ADMIN_EMAIL", "").lower()
+    isadmin = (email == admin_email)
     
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
     
-    cur.execute('''
-        SELECT d.device_id, d.device_name, d.lost_mode, t.latitude, t.longitude, t.battery_level, t.timestamp
-        FROM devices d
-        LEFT JOIN LATERAL (
-            SELECT latitude, longitude, battery_level, timestamp
-            FROM telemetry
-            WHERE device_id = d.device_id
-            ORDER BY timestamp DESC
-            LIMIT 1
-        ) t ON true
-        WHERE d.user_id = %s
-    ''', (session['user_id'],))
+    # 1. THE Admin switch to view all devices, while standard users only see their own
+    if email == admin_email:
+        # Admin sees every device in the database (No WHERE clause limiting by user_id)
+        cur.execute('''
+            SELECT d.device_id, d.device_name, d.lost_mode, t.latitude, t.longitude, t.battery_level, t.timestamp
+            FROM devices d
+            LEFT JOIN LATERAL (
+                SELECT latitude, longitude, battery_level, timestamp
+                FROM telemetry
+                WHERE device_id = d.device_id
+                ORDER BY timestamp DESC
+                LIMIT 1
+            ) t ON true
+        ''')
+    else:
+        # Standard users only see their own devices
+        cur.execute('''
+            SELECT d.device_id, d.device_name, d.lost_mode, t.latitude, t.longitude, t.battery_level, t.timestamp
+            FROM devices d
+            LEFT JOIN LATERAL (
+                SELECT latitude, longitude, battery_level, timestamp
+                FROM telemetry
+                WHERE device_id = d.device_id
+                ORDER BY timestamp DESC
+                LIMIT 1
+            ) t ON true
+            WHERE d.user_id = %s
+        ''', (session['user_id'],))
     
     devices = cur.fetchall()
     devices_list = [dict(row) for row in devices]
     
+    # 2. FETCH HISTORY TRAIL
     for dev in devices_list:
         cur.execute("""
             SELECT latitude, longitude, battery_level, timestamp
@@ -186,7 +210,7 @@ def dashboard():
     cur.close()
     conn.close()
     
-    return render_template('dashboard.html', email=session['email'], devices=devices_list, devices_json=json.dumps(devices_list))
+    return render_template('dashboard.html',isadmin=isadmin, email=session['email'], devices=devices_list, devices_json=json.dumps(devices_list))
 
 @app.route('/device/<device_id>/toggle_panic', methods=['POST'])
 def toggle_panic(device_id):
@@ -262,10 +286,14 @@ def login():
         cur.close()
         conn.close()
         
-        if user and check_password_hash(user['password_hash'], password):
+       if user and check_password_hash(user['password_hash'], password):
             session['user_id'] = user['id']
             session['email'] = user['email']
-            if user['email'].lower() == ADMIN_EMAIL:
+            
+            isadmin = (user['email'].lower() == ADMIN_EMAIL and ADMIN_EMAIL != "")
+            session['isadmin'] = isadmin
+            
+            if isadmin:
                 return redirect(url_for('admin_dashboard'))
             else:
                 return redirect(url_for('dashboard'))
