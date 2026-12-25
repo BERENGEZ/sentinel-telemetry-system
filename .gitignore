@@ -1,10 +1,18 @@
-# Ignore Environment Variables
+# Secrets
 .env
+.env.*
+!.env.example
 
-# Ignore Python Caches
+# Database dumps
+*.sql
+*.dump
+
+# Python
 __pycache__/
 *.pyc
+venv/
+.venv/
+.pytest_cache/
 
-# Ignore virtual environments
-venv/actions-runner/
-.env
+# GitHub Actions runner
+actions-runner/

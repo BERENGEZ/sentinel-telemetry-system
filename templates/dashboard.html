@@ -2,578 +2,730 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-    />
-    <title>Command Center | Sentinel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard | Sentinel System</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    />
+    <!-- Leaflet CSS for Map Rendering -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
-      ::-webkit-scrollbar {
-        width: 6px;
+      /* Custom Scrollbar Styling */
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(82, 82, 91, 0.5); border-radius: 10px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(113, 113, 122, 0.8); }
+      
+      /* Map Container Configuration */
+      #map { height: 100%; width: 100%; z-index: 0; background: #09090b; }
+      
+      /* Invert standard map tiles to create a "Dark Mode" aesthetic */
+      .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%) grayscale(40%); }
+      
+      /* Styling overrides for Leaflet UI controls and popups */
+      .leaflet-bar a { background-color: rgba(39, 39, 42, 0.8) !important; color: #e4e4e7 !important; border: 1px solid rgba(82, 82, 91, 0.5) !important; backdrop-filter: blur(10px); }
+      .leaflet-popup-content-wrapper { background: rgba(24, 24, 27, 0.95) !important; color: #f4f4f5 !important; backdrop-filter: blur(10px); border: 1px solid rgba(82, 82, 91, 0.5); }
+      .leaflet-popup-tip { background: rgba(24, 24, 27, 0.95) !important; }
+
+      /* UI Toast Notification Styling */
+      #uiToast {
+        visibility: hidden; min-width: 260px; background-color: rgba(24, 24, 27, 0.95);
+        color: #4ade80; text-align: center; border-radius: 12px; padding: 14px 20px;
+        position: fixed; z-index: 1000; left: 50%; bottom: 32px; transform: translateX(-50%);
+        border: 1px solid rgba(74, 222, 128, 0.25); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800;
       }
-      ::-webkit-scrollbar-track {
-        background: transparent;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: rgba(82, 82, 91, 0.5);
-        border-radius: 10px;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: rgba(113, 113, 122, 0.8);
-      }
-      #map {
-        height: 100%;
-        width: 100%;
-        z-index: 0;
-        background: #09090b;
-      }
-      .leaflet-tile-pane {
-        filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%)
-          grayscale(40%);
-      }
-      .leaflet-bar a {
-        background-color: rgba(39, 39, 42, 0.8) !important;
-        color: #e4e4e7 !important;
-        border: 1px solid rgba(82, 82, 91, 0.5) !important;
-        backdrop-filter: blur(10px);
-      }
-      .leaflet-popup-content-wrapper {
-        background: rgba(24, 24, 27, 0.9) !important;
-        color: #f4f4f5 !important;
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(82, 82, 91, 0.5);
-      }
-      .leaflet-popup-tip {
-        background: rgba(24, 24, 27, 0.9) !important;
-      }
+      #uiToast.show { visibility: visible; }
+      #uiToast.error { color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
     </style>
   </head>
 
-  <body
-    class="bg-zinc-950 text-zinc-200 font-sans flex h-screen overflow-hidden relative"
-  >
-    <div
-      class="fixed top-0 left-1/4 w-[500px] h-[500px] bg-zinc-500/10 rounded-full blur-[120px] pointer-events-none z-0"
-    ></div>
-    <div
-      class="fixed bottom-0 right-1/4 w-[600px] h-[600px] bg-zinc-600/10 rounded-full blur-[150px] pointer-events-none z-0"
-    ></div>
+  <body class="bg-zinc-950 text-zinc-200 font-sans flex h-screen overflow-hidden relative">
+    
+    <!-- ========================================== -->
+    <!-- OVERLAYS & MODALS                          -->
+    <!-- ========================================== -->
 
-    <!-- THE GLOBAL SIDEBAR (Fixed Mobile Visibility) -->
-    <aside
-      id="globalNav"
-      class="fixed inset-y-0 left-0 bg-zinc-900/90 backdrop-blur-3xl border-r border-zinc-700/50 w-64 md:w-16 md:hover:w-64 transform -translate-x-full md:translate-x-0 transition-all duration-300 z-[70] flex flex-col shadow-[10px_0_30px_rgba(0,0,0,0.5)] group overflow-hidden"
-    >
-      <div
-        class="h-[73px] flex items-center px-5 border-b border-zinc-800/80 shrink-0 justify-between md:justify-start"
-      >
-        <div class="flex items-center">
-          <div
-            class="w-6 h-6 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-lg shadow-[0_4px_10px_rgba(79,70,229,0.2)] shrink-0"
-          ></div>
-          <span
-            class="ml-4 font-extrabold text-xl tracking-tight text-white md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-          >
-            Sentinel
-          </span>
+    <!-- LIVE SOS BANNER (Appears globally when a device triggers SOS) -->
+    <div id="sosToast" class="fixed top-6 left-1/2 transform -translate-x-1/2 z-[100] hidden transition-all duration-300 w-[94%] max-w-2xl">
+      <div id="sosToastBox" class="bg-red-600 border-2 border-red-400 text-white px-6 py-4 rounded-2xl shadow-[0_10px_50px_rgba(239,68,68,0.6)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center space-x-4">
+          <span id="sosToastIcon" class="text-3xl animate-pulse">🚨</span>
+          <div>
+            <h4 id="sosToastTitle" class="font-black text-base md:text-lg tracking-widest uppercase">Critical SOS Alert</h4>
+            <p id="sosToastMessage" class="text-xs md:text-sm font-bold text-red-100"></p>
+          </div>
         </div>
-        <!-- Mobile Close Button inside Sidebar -->
-        <button
-          id="closeMobileNav"
-          class="md:hidden text-zinc-400 hover:text-white p-2"
-        >
-          <svg
-            class="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M6 18L18 6M6 6l12 12"
-            ></path>
-          </svg>
+        <div class="flex items-center space-x-2 shrink-0">
+          <button id="sosAckBtn" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-[10px] font-black uppercase tracking-widest px-3.5 py-2.5 rounded-xl shadow-md transition whitespace-nowrap hidden">
+            🚑 I'm En Route
+          </button>
+          <button id="sosFlyBtn" class="bg-white/20 hover:bg-white/30 text-white text-[10px] font-black uppercase tracking-widest px-3 py-2.5 rounded-xl border border-white/30 transition whitespace-nowrap">
+            📍 Locate
+          </button>
+          <button onclick="document.getElementById('sosToast').classList.add('hidden')" class="text-white/80 hover:text-white text-lg font-bold p-1.5">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FAMILY CIRCLE MODAL (Manage invitations and leaving circles) -->
+    <div id="circleModal" class="fixed inset-0 bg-black/70 backdrop-blur-md z-[90] hidden flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-zinc-700/80 rounded-3xl max-w-md w-full p-6 md:p-8 shadow-2xl relative">
+        <button onclick="document.getElementById('circleModal').classList.add('hidden')" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-lg font-bold">✕</button>
+        
+        <div class="flex items-center space-x-3 mb-4">
+          <span class="text-2xl">🛡️</span>
+          <div>
+            <h3 class="text-lg font-extrabold text-white tracking-tight">Sentinel Care Circle</h3>
+            <p class="text-xs text-zinc-400">Private family network</p>
+          </div>
+        </div>
+
+        {% if circle %}
+        <!-- View if user is CURRENTLY IN a Circle -->
+        <div class="bg-zinc-950/80 border border-indigo-500/40 rounded-2xl p-5 mb-5">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-[10px] uppercase tracking-widest font-bold text-indigo-400">Active Circle</span>
+            <button onclick="navigator.clipboard.writeText(window.location.origin + '/invite/{{ circle.invite_code }}'); showToast('Invite Link Copied to Clipboard!');" class="text-[10px] font-mono bg-indigo-500/20 hover:bg-indigo-500/40 transition text-indigo-300 px-3 py-1.5 rounded-md border border-indigo-500/30 font-bold flex items-center space-x-2">
+              <span>Code: {{ circle.invite_code }}</span>
+              <span>📋 Copy Link</span>
+            </button>
+          </div>
+          <p class="text-xl font-black text-white">{{ circle.name }}</p>
+          <p class="text-xs text-zinc-400 mt-2">
+            Share invite code <strong class="text-white font-mono">{{ circle.invite_code }}</strong> with family members to share live SOS alerts.
+          </p>
+        </div>
+
+        <h4 class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Connected Circle Members ({{ circle_members|length }})</h4>
+        <div class="space-y-2 max-h-44 overflow-y-auto mb-6 pr-1">
+          {% for m in circle_members %}
+          <div class="flex justify-between items-center bg-zinc-800/60 px-3.5 py-2.5 rounded-xl border border-zinc-700/50 text-xs">
+            <div>
+              <span class="font-bold text-white">{{ m.prefix or '' }} {{ m.full_name or m.email }}</span>
+              <span class="block text-[10px] text-zinc-400 font-mono">{{ m.email }}</span>
+            </div>
+            <span class="text-[10px] text-emerald-400 font-bold uppercase">Connected</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <form action="/circle/leave" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="w-full bg-zinc-800 hover:bg-red-600/20 text-zinc-400 hover:text-red-400 border border-zinc-700 hover:border-red-500/40 text-xs font-bold py-3 rounded-xl uppercase tracking-widest transition">Leave Care Circle</button>
+        </form>
+
+        {% else %}
+        <!-- View if user is NOT in a Circle (Personal Mode) -->
+        <p class="text-xs text-zinc-400 mb-5 leading-relaxed">
+          You are currently in <strong>Personal Mode</strong>. Create a private Family Circle or enter a family invite code to share live SOS alerts and responder acknowledgments.
+        </p>
+
+        <form action="/circle/join" method="POST" class="mb-6">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="block text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Join Existing Circle via Invite Code</label>
+          <div class="flex space-x-2">
+            <input type="text" name="invite_code" placeholder="e.g. CARE-492X" required class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm font-mono uppercase text-white focus:outline-none focus:border-indigo-500" />
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition">Join</button>
+          </div>
+        </form>
+
+        <div class="relative flex py-2 items-center mb-5">
+          <div class="flex-grow border-t border-zinc-800"></div>
+          <span class="flex-shrink mx-3 text-[10px] uppercase tracking-widest text-zinc-500 font-bold">OR</span>
+          <div class="flex-grow border-t border-zinc-800"></div>
+        </div>
+
+        <form action="/circle/create" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="block text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Create New Family / Care Circle</label>
+          <div class="flex space-x-2">
+            <input type="text" name="circle_name" placeholder="e.g. Berenge Family Care" required class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-xl transition">Create</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- SOS HISTORY MODAL (Audit Log for all emergencies) -->
+    <div id="blackboxModal" class="fixed inset-0 bg-black/70 backdrop-blur-md z-[90] hidden flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-zinc-700/80 rounded-3xl max-w-3xl w-full p-6 md:p-8 shadow-2xl relative max-h-[85vh] flex flex-col">
+        <button onclick="document.getElementById('blackboxModal').classList.add('hidden')" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-lg font-bold">✕</button>
+        <div class="flex items-center space-x-3 mb-5 shrink-0">
+          <span class="text-2xl">📋</span>
+          <div>
+            <h3 class="text-lg font-extrabold text-white tracking-tight">SOS History & Audit Trail</h3>
+            <p class="text-xs text-zinc-400">Chronological SOS Distress, Responder Acknowledgment & Resolution Log</p>
+          </div>
+        </div>
+
+        <div class="overflow-y-auto flex-1 space-y-3 pr-1">
+          {% if blackbox_logs %} {% for log in blackbox_logs %}
+          <div class="bg-zinc-950/70 border border-zinc-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center space-x-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider {% if log.status == 'active' %}bg-red-500/20 text-red-400 border border-red-500/40 {% elif log.status == 'acknowledged' %}bg-amber-500/20 text-amber-400 border border-amber-500/40 {% else %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/40{% endif %}">
+                  {{ log.status | upper }}
+                </span>
+                <span class="font-bold text-white text-sm">{{ log.victim_name or log.device_id }}</span>
+                {% if log.circle_name %}
+                <span class="text-[10px] text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">{{ log.circle_name }}</span>
+                {% endif %}
+              </div>
+              <p class="text-[11px] text-zinc-400 font-mono mt-1">
+                📍 Lat: {{ log.latitude }}, Lon: {{ log.longitude }} &bull; Triggered: {{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else 'N/A' }}
+              </p>
+              <div class="text-[11px] text-zinc-400 mt-1 space-x-3">
+                {% if log.acknowledged_by %}
+                <span class="text-amber-300">🚑 En Route: <strong>{{ log.acknowledged_by }}</strong> ({{ log.acknowledged_at.strftime('%H:%M:%S') if log.acknowledged_at else '' }})</span>
+                {% endif %} {% if log.resolved_by %}
+                <span class="text-emerald-400">✓ Resolved by: <strong>{{ log.resolved_by }}</strong> ({{ log.resolved_at.strftime('%H:%M:%S') if log.resolved_at else '' }})</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %} {% else %}
+          <p class="text-center text-zinc-500 text-sm py-10">No SOS incidents recorded yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ACCOUNT DELETION MODAL (Self-Service Data Purge) -->
+    <div id="deleteAccountModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[90] hidden flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-red-500/30 rounded-3xl max-w-md w-full p-6 md:p-8 shadow-[0_10px_50px_rgba(239,68,68,0.2)] relative">
+        <button onclick="document.getElementById('deleteAccountModal').classList.add('hidden')" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-lg font-bold">✕</button>
+        <div class="flex items-center space-x-3 mb-4">
+          <span class="text-3xl">⚠️</span>
+          <div>
+            <h3 class="text-lg font-extrabold text-white tracking-tight">Delete Account</h3>
+            <p class="text-xs text-red-400 font-bold uppercase tracking-widest">Permanent Data Purge</p>
+          </div>
+        </div>
+
+        <p class="text-sm text-zinc-300 mb-6 leading-relaxed">
+          This action will permanently erase your profile, all linked devices, and your historical telemetry data. <strong class="text-red-400">This cannot be undone.</strong>
+        </p>
+
+        <form action="/account/delete" method="POST" class="space-y-4">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Confirm Password to Continue</label>
+            <input type="password" name="password" required placeholder="••••••••" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-red-500 transition shadow-inner" />
+          </div>
+          <button type="submit" class="w-full py-3.5 bg-red-600 hover:bg-red-500 text-white font-extrabold rounded-xl shadow-[0_4px_15px_rgba(239,68,68,0.3)] transition-all duration-300 text-xs tracking-widest uppercase mt-4">
+            Permanently Delete Account
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- UI TOAST CONTAINER (Used for JS notifications) -->
+    <div id="uiToast"></div>
+
+    <!-- ========================================== -->
+    <!-- LEFT SIDEBAR (GLOBAL NAVIGATION)           -->
+    <!-- ========================================== -->
+    <aside id="globalNav" class="fixed inset-y-0 left-0 bg-zinc-900/90 backdrop-blur-3xl border-r border-zinc-700/50 w-64 md:w-16 md:hover:w-64 transform -translate-x-full md:translate-x-0 transition-all duration-300 z-[70] flex flex-col shadow-[10px_0_30px_rgba(0,0,0,0.5)] group overflow-hidden">
+      <!-- Nav Header -->
+      <div class="h-[73px] flex items-center px-5 border-b border-zinc-800/80 shrink-0 justify-between md:justify-start">
+        <div class="flex items-center">
+          <div class="w-6 h-6 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-lg shadow-[0_4px_10px_rgba(79,70,229,0.2)] shrink-0"></div>
+          <span class="ml-4 font-extrabold text-xl tracking-tight text-white md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">Sentinel</span>
+        </div>
+        <!-- Mobile Exit Button for Nav Sidebar -->
+        <button id="closeMobileNav" class="md:hidden text-zinc-400 hover:text-white p-2">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
 
+      <!-- Nav Links -->
       <nav class="flex-1 py-6 space-y-2 px-3">
-        <a
-          href="/dashboard"
-          class="flex items-center px-2.5 py-2.5 text-indigo-400 bg-zinc-800/60 shadow-sm border border-zinc-700/50 rounded-xl transition-all"
-        >
-          <svg
-            class="w-5 h-5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2.5"
-              d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-            ></path>
-          </svg>
-          <span
-            class="ml-4 font-bold md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-            >Command Center</span
-          >
-        </a>
-
-        <button
-          id="desktopFleetToggle"
-          class="w-full flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all cursor-pointer"
-        >
-          <svg
-            class="w-5 h-5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M4 6h16M4 10h16M4 14h16M4 18h16"
-            ></path>
-          </svg>
-          <span
-            class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-            >Toggle Active Fleet</span
-          >
+        <!-- Button: View Personal Vault -->
+        <button id="myDevicesBtn" class="w-full flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all cursor-pointer">
+          <span class="w-5 h-5 flex items-center justify-center shrink-0 text-base">📱</span>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">My Devices</span>
         </button>
 
-        <a
-          href="/enroll"
-          class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all"
-        >
-          <svg
-            class="w-5 h-5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"
-            ></path>
-          </svg>
-          <span
-            class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-            >Provision Hardware</span
-          >
+        <!-- Button: View Circle Devices (Only visible if user is in a Circle) -->
+        {% if circle %}
+        <button id="circleDevicesBtn" class="w-full flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all cursor-pointer">
+          <span class="w-5 h-5 flex items-center justify-center shrink-0 text-base">👥</span>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">Circle Devices</span>
+        </button>
+        {% endif %}
+
+        <a href="/enroll" class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">Add Device</span>
         </a>
 
+        <!-- SOS Trigger -->
+        <a href="/sos" class="flex items-center px-2.5 py-2.5 text-white hover:bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)] border border-red-500/80 rounded-xl transition-all mt-4">
+          <span class="w-5 h-5 flex items-center justify-center shrink-0 text-lg drop-shadow-md">🚨</span>
+          <span class="ml-4 font-bold md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap uppercase tracking-widest text-[11px]">Trigger SOS</span>
+        </a>
+
+        <!-- Admin Only Navigation Links -->
         {% if isadmin %}
-        <!-- 1. Admin Terminal Link -->
-        <a
-          href="/admin"
-          class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all group"
-        >
-          <svg
-            class="w-5 h-5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-            ></path>
-          </svg>
-          <span
-            class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-            >Admin Terminal</span
-          >
+        <a href="/admin" class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all group mt-4 border-t border-zinc-700/50 pt-4">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">Admin Panel</span>
         </a>
-
-        <!-- 2. Visualize Global Fleet Link -->
-        <a
-          href="/dashboard"
-          class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all group"
-        >
-          <!-- Changed to a sleek Globe Icon -->
-          <svg
-            class="w-5 h-5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            ></path>
-          </svg>
-          <span
-            class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-            >Visualize Global Fleet</span
-          >
-        </a>
+        <button id="globalFleetToggleBtn" class="w-full flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all group">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">All System Devices</span>
+        </button>
         {% endif %}
       </nav>
-      <div class="p-3 border-t border-zinc-800/80">
-        <a
-          href="/logout"
-          class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800/80 rounded-xl transition-all"
-        >
-          <svg
-            class="w-5 h-5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-            ></path>
-          </svg>
-          <span
-            class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap"
-            >Terminate Session</span
-          >
+
+      <!-- Nav Footer (Sign out & Delete Account) -->
+      <div class="p-3 border-t border-zinc-800/80 space-y-1">
+        <a href="/logout" class="flex items-center px-2.5 py-2.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-xl transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">Sign Out</span>
         </a>
+        <button onclick="document.getElementById('deleteAccountModal').classList.remove('hidden')" class="w-full flex items-center px-2.5 py-2.5 text-red-500/70 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+          <span class="ml-4 font-medium md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">Delete Account</span>
+        </button>
       </div>
     </aside>
 
-    <div
-      id="mobileBackdrop"
-      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[65] hidden transition-opacity duration-300"
-    ></div>
+    <!-- Mobile Backdrop for Sidebar Nav -->
+    <div id="mobileBackdrop" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[65] hidden transition-opacity duration-300"></div>
 
+    <!-- ========================================== -->
+    <!-- MAIN CONTENT AREA (Map & Secondary UI)     -->
+    <!-- ========================================== -->
     <div class="flex flex-col flex-1 md:ml-16 w-full h-full relative z-10">
-      <header
-        class="bg-zinc-900/50 backdrop-blur-xl border-b border-zinc-800 px-4 md:px-6 py-4 flex justify-between items-center shrink-0 z-50 shadow-md"
-      >
+      
+      <!-- Top Secondary Header (Modal Triggers) -->
+      <header class="bg-zinc-900/50 backdrop-blur-xl border-b border-zinc-800 px-4 md:px-6 py-4 flex justify-between items-center shrink-0 z-50 shadow-md">
         <div class="flex items-center space-x-3">
-          <!-- HAMBURGER MENU -->
-          <button
-            id="openMobileNav"
-            class="md:hidden text-zinc-300 hover:text-white p-1"
-          >
-            <svg
-              class="w-7 h-7"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M4 6h16M4 12h16M4 18h16"
-              ></path>
-            </svg>
+          <!-- Mobile Hamburger for Sidebar -->
+          <button id="openMobileNav" class="md:hidden text-zinc-300 hover:text-white p-1">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
           </button>
-          <div
-            class="h-6 w-6 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-lg shadow-sm md:hidden"
-          ></div>
-          <h1
-            class="font-extrabold tracking-tight text-xl text-white md:hidden"
-          >
-            Sentinel
-          </h1>
-          <h1
-            class="text-xs font-bold text-zinc-400 uppercase tracking-widest hidden md:block"
-          >
-            Global Telemetry Feed
-          </h1>
+          <div class="h-6 w-6 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-lg shadow-sm md:hidden"></div>
+          <h1 class="font-extrabold tracking-tight text-xl text-white md:hidden">Sentinel</h1>
+          <h1 class="text-xs font-bold text-zinc-400 uppercase tracking-widest hidden md:block">Sentinel Dashboard</h1>
         </div>
 
-        <div class="flex items-center space-x-4">
-          <span
-            class="text-xs font-bold text-zinc-300 bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-700/50 shadow-sm hidden sm:block"
-          >
-            👤 {{ email }}
-          </span>
+        <div class="flex items-center space-x-3">
+          <button onclick="document.getElementById('circleModal').classList.remove('hidden')" class="text-xs font-bold px-3 py-1.5 rounded-lg border transition flex items-center space-x-1.5 {% if circle %}bg-indigo-500/15 text-indigo-300 border-indigo-500/40 hover:bg-indigo-500/25 {% else %}bg-zinc-800/80 text-zinc-300 border-zinc-700 hover:border-indigo-500/50{% endif %}">
+            <span>🛡️</span>
+            <span>{% if circle %}{{ circle.name }}{% else %}Join / Create Circle{% endif %}</span>
+          </button>
+          <button onclick="document.getElementById('blackboxModal').classList.remove('hidden')" class="text-xs font-bold text-zinc-300 bg-zinc-800/80 hover:bg-zinc-700 px-3 py-1.5 rounded-lg border border-zinc-700/60 transition hidden sm:flex items-center space-x-1.5">
+            <span>📋</span>
+            <span>SOS History</span>
+          </button>
+          <span class="text-xs font-bold text-zinc-300 bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-700/50 shadow-sm hidden lg:block">👤 {{ email }}</span>
         </div>
       </header>
 
+      <!-- Central Screen (Sidebar Overlays + Leaflet Map) -->
       <div class="flex flex-1 overflow-hidden relative z-10 w-full h-full">
-        <aside
-          id="deviceSidebar"
-          class="absolute inset-y-0 left-0 h-full w-full sm:w-[400px] bg-zinc-900/90 md:bg-zinc-900/60 backdrop-blur-2xl border-r border-zinc-700/40 flex-col shrink-0 flex z-30 transition-transform duration-300 transform -translate-x-full shadow-[8px_0_30px_rgba(0,0,0,0.5)]"
-        >
-          <div
-            class="p-5 border-b border-zinc-800/80 flex justify-between items-center shrink-0 bg-zinc-950/40 md:bg-zinc-950/20"
-          >
-            <h2
-              class="text-xs font-bold text-zinc-400 uppercase tracking-widest flex items-center space-x-2"
-            >
-              <span
-                class="w-2 h-2 rounded-full bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]"
-              ></span>
-              <span>Active Fleet</span>
+        
+        <!-- DEVICE LIST SIDEBAR (Overlays on Map) -->
+        <aside id="deviceSidebar" class="absolute inset-y-0 left-0 h-full w-full sm:w-[400px] bg-zinc-900/90 md:bg-zinc-900/60 backdrop-blur-2xl border-r border-zinc-700/40 flex-col shrink-0 flex z-30 transition-transform duration-300 transform -translate-x-full shadow-[8px_0_30px_rgba(0,0,0,0.5)]">
+          <div class="p-5 border-b border-zinc-800/80 flex justify-between items-center shrink-0 bg-zinc-950/40 md:bg-zinc-950/20">
+            <h2 class="text-xs font-bold text-zinc-400 uppercase tracking-widest flex items-center space-x-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]"></span>
+              <span id="fleetSidebarTitle">My Tracked Devices</span>
             </h2>
-            <button
-              id="closeFleetMobile"
-              class="md:hidden text-zinc-400 hover:text-white p-1"
-            >
-              <svg
-                class="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M6 18L18 6M6 6l12 12"
-                ></path>
-              </svg>
+            <!-- Exit button for Device Sidebar  -->
+            <button id="closeFleetMobile" class="text-zinc-400 hover:text-white p-2 transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
-            <a
-              href="/enroll"
-              class="text-indigo-400 hover:text-indigo-300 text-xs font-bold transition hidden md:block"
-              >+ Provision</a
-            >
           </div>
 
-          <div class="flex-1 overflow-y-auto p-4 space-y-4 pb-24">
+          <!-- Dynamic Device Cards Container -->
+          <div class="flex-1 overflow-y-auto p-4 space-y-4 pb-24" id="sidebarCardsContainer">
             {% if devices %} {% for dev in devices %}
-            <!-- ADDED: cursor-pointer and onclick to the main card -->
-            <div
-              class="bg-zinc-800/70 md:bg-zinc-800/50 backdrop-blur-md border {% if dev.lost_mode %}border-red-500/50 shadow-[0_4px_15px_rgba(239,68,68,0.15)]{% else %}border-zinc-700/60 hover:border-indigo-500/50 shadow-lg{% endif %} p-5 rounded-2xl transition-all duration-300 relative overflow-hidden group cursor-pointer"
-              onclick="focusDevice('{{ dev.device_id }}')"
-            >
-              <div
-                class="absolute -right-10 -top-10 w-24 h-24 bg-gradient-to-br from-indigo-500/10 to-zinc-500/10 rounded-full blur-xl -z-10 opacity-50 group-hover:opacity-100 transition-opacity"
-              ></div>
+            <div class="device-card bg-zinc-800/70 md:bg-zinc-800/50 backdrop-blur-md border {% if dev.lost_mode %}border-red-500/80 shadow-[0_4px_20px_rgba(239,68,68,0.25)] {% elif dev.welfare_check %}border-amber-500/70 shadow-[0_4px_15px_rgba(245,158,11,0.15)] {% else %}border-zinc-700/60 hover:border-indigo-500/50 shadow-lg{% endif %} p-5 rounded-2xl transition-all duration-300 relative overflow-hidden group cursor-pointer" data-id="{{ dev.device_id }}" data-owner="{{ dev.owner_email | default(email) | lower }}" data-lost-mode="{{ 'true' if dev.lost_mode else 'false' }}" data-peer="{{ 'true' if dev.is_circle_peer else 'false' }}" onclick="focusDevice('{{ dev.device_id }}')">
               <div class="flex justify-between items-start mb-3">
                 <div>
-                  <h3
-                    class="font-extrabold text-white text-base tracking-tight"
-                  >
-                    {{ dev.device_name }}
-                  </h3>
-                  <p
-                    class="text-[10px] text-zinc-400 font-mono mt-0.5 tracking-widest"
-                  >
-                    {{ dev.device_id }}
-                  </p>
+                  <h3 class="font-extrabold text-white text-base tracking-tight">{{ dev.device_name }}</h3>
+                  <p class="text-[10px] text-zinc-400 font-mono mt-0.5 tracking-widest">{{ dev.device_id }}</p>
                 </div>
-                {% if dev.timestamp != 'Never' %}
-                <span
-                  class="bg-emerald-500/10 text-emerald-400 text-[10px] font-bold px-2.5 py-1 rounded-md border border-emerald-500/20 tracking-wider shadow-sm"
-                  >ONLINE</span
-                >
+
+                {% if dev.lost_mode %} 
+                  {% if dev.acknowledged_by %}
+                  <span class="bg-indigo-500/20 text-indigo-300 text-[10px] font-extrabold px-2.5 py-1 rounded-md border border-indigo-500/40 tracking-wider">🚑 {{ dev.acknowledged_by | upper }} EN ROUTE</span>
+                  {% else %}
+                  <span class="bg-red-500/20 text-red-400 text-[10px] font-extrabold px-2.5 py-1 rounded-md border border-red-500/40 tracking-wider animate-pulse">SOS ACTIVE</span>
+                  {% endif %} 
+                {% elif dev.welfare_check %}
+                <span class="bg-amber-500/20 text-amber-400 text-[10px] font-extrabold px-2.5 py-1 rounded-md border border-amber-500/40 tracking-wider">⚠️ NEEDS ATTENTION</span>
+                {% elif dev.timestamp != 'Never' %}
+                <span class="bg-emerald-500/10 text-emerald-400 text-[10px] font-bold px-2.5 py-1 rounded-md border border-emerald-500/20 tracking-wider shadow-sm">ONLINE</span>
                 {% else %}
-                <span
-                  class="bg-zinc-700/50 text-zinc-400 text-[10px] font-bold px-2.5 py-1 rounded-md border border-zinc-600 tracking-wider shadow-sm"
-                  >OFFLINE</span
-                >
+                <span class="bg-zinc-700/50 text-zinc-400 text-[10px] font-bold px-2.5 py-1 rounded-md border border-zinc-600 tracking-wider shadow-sm">OFFLINE</span>
                 {% endif %}
               </div>
 
-              <div
-                class="flex justify-between items-end mt-4 text-sm mb-4 border-b border-zinc-700/50 pb-4"
-              >
-                <div
-                  class="flex items-center space-x-2 text-zinc-300 font-bold"
-                >
+              <div class="flex justify-between items-end mt-4 text-sm mb-4 border-b border-zinc-700/50 pb-4">
+                <div class="flex items-center space-x-2 text-zinc-300 font-bold">
+                  {% if dev.battery_level is not none %}
                   <span class="text-lg">🔋</span>
-                  <span
-                    >{{ dev.battery_level ~ '%' if dev.battery_level else 'N/A'
-                    }}</span
-                  >
+                  <span class="{% if dev.battery_level <= 15 %}text-red-400{% endif %}">{{ dev.battery_level }}%</span>
+                  {% else %}
+                  <span class="text-sm">📡</span>
+                  <span class="text-xs text-zinc-300 uppercase tracking-wider">
+                    {% if dev.latitude is none %}Location Unavailable{% else %}Live Location{% endif %}
+                  </span>
+                  {% endif %}
                 </div>
-                <div
-                  class="text-[10px] text-zinc-400 font-medium bg-zinc-900/60 px-2 py-1 rounded border border-zinc-700/50"
-                >
+                <div class="text-[10px] text-zinc-400 font-medium bg-zinc-900/60 px-2 py-1 rounded border border-zinc-700/50">
                   {{ dev.timestamp }}
                 </div>
               </div>
 
+              <!-- Action Buttons (Prevent card click when clicking form buttons) -->
               {% if dev.lost_mode %}
-              <form
-                action="/device/{{ dev.device_id }}/toggle_panic"
-                method="POST"
-                class="mt-2"
-              >
-                <!-- ADDED: stopPropagation to prevent map moving when clicking panic -->
-                <button
-                  type="submit"
-                  onclick="event.stopPropagation()"
-                  class="w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold py-3 rounded-xl shadow-[0_4px_12px_rgba(239,68,68,0.3)] transition flex justify-center items-center space-x-2 uppercase tracking-wider"
-                >
-                  <svg
-                    class="w-4 h-4 animate-pulse"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                    ></path>
-                  </svg>
-                  <span>PANIC MODE ACTIVE</span>
+              <div class="space-y-2 mt-2" onclick="event.stopPropagation()">
+                {% if dev.owner_email | lower != email | lower %}
+                <!-- Only non-victims can click Acknowledge -->
+                <button type="button" onclick="acknowledgeSOS('{{ dev.device_id }}')" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold py-2.5 rounded-xl shadow transition uppercase tracking-wider">
+                  🚑 Acknowledge (I'm En Route)
                 </button>
-              </form>
+                {% endif %}
+                <!-- Anyone in circle can Stand Down the SOS -->
+                <form action="/device/{{ dev.device_id }}/toggle_panic" method="POST">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="w-full bg-red-600/90 hover:bg-red-500 text-white text-xs font-bold py-2.5 rounded-xl transition uppercase tracking-wider">
+                    ✓ Resolve SOS Alert
+                  </button>
+                </form>
+              </div>
               {% else %}
-              <form
-                action="/device/{{ dev.device_id }}/toggle_panic"
-                method="POST"
-                class="mt-2"
-              >
-                <!-- ADDED: stopPropagation to prevent map moving when clicking panic -->
-                <button
-                  type="submit"
-                  onclick="event.stopPropagation()"
-                  class="w-full bg-zinc-700/50 hover:bg-red-500/20 hover:border-red-500/50 hover:text-red-400 border border-zinc-600/80 text-zinc-300 text-xs font-bold py-3 rounded-xl shadow-sm transition uppercase tracking-wider"
-                >
-                  Execute Panic Protocol
+              <form action="/device/{{ dev.device_id }}/toggle_panic" method="POST" class="mt-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" onclick="event.stopPropagation()" class="w-full bg-zinc-700/50 hover:bg-red-500/20 hover:border-red-500/50 hover:text-red-400 border border-zinc-600/80 text-zinc-300 text-xs font-bold py-3 rounded-xl shadow-sm transition uppercase tracking-wider">
+                  Trigger SOS Alert
                 </button>
               </form>
               {% endif %}
             </div>
             {% endfor %} {% else %}
+            <!-- Empty State -->
             <div class="text-center py-16">
-              <div
-                class="w-16 h-16 bg-zinc-800/80 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-700"
-              >
-                <span class="text-2xl grayscale opacity-50">💻</span>
+              <div class="w-16 h-16 bg-zinc-800/80 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-700">
+                <span class="text-2xl grayscale opacity-50">📱</span>
               </div>
-              <p class="text-zinc-400 text-sm font-medium">
-                No devices provisioned.
-              </p>
-              <a
-                href="/enroll"
-                class="text-indigo-400 text-xs font-bold mt-2 inline-block hover:underline"
-                >Provision one now &rarr;</a
-              >
+              <p class="text-zinc-400 text-sm font-medium">No devices active.</p>
+              <a href="/enroll" class="text-indigo-400 text-xs font-bold mt-2 inline-block hover:underline">Add a device &rarr;</a>
             </div>
             {% endif %}
           </div>
         </aside>
 
+        <!-- MAP CONTAINER -->
         <main id="mapPanel" class="flex-1 w-full h-full relative z-0">
           <div id="map" class="absolute inset-0"></div>
         </main>
       </div>
     </div>
 
+    <!-- The JavaScript logics-->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
     <script>
+      // Sanitizes malicious inputs to prevent XSS execution inside HTML strings
+      function esc(str) { return String(str).replace(/[&<>'"]/g, match => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[match]); }
+
+      // UI Elements
       const globalNav = document.getElementById('globalNav');
       const mobileBackdrop = document.getElementById('mobileBackdrop');
       const openMobileNav = document.getElementById('openMobileNav');
       const closeMobileNav = document.getElementById('closeMobileNav');
 
       const deviceSidebar = document.getElementById('deviceSidebar');
-      const desktopFleetToggle = document.getElementById('desktopFleetToggle');
+      const myDevicesBtn = document.getElementById('myDevicesBtn');
+      const circleDevicesBtn = document.getElementById('circleDevicesBtn');
+      const globalFleetToggleBtn = document.getElementById('globalFleetToggleBtn');
       const closeFleetMobile = document.getElementById('closeFleetMobile');
+      const fleetSidebarTitle = document.getElementById('fleetSidebarTitle');
 
+      // State Management
       let isFleetOpen = false;
+      let viewMode = 'personal'; // Accepts 'personal', 'circle', or 'global'
 
-      // 1. Mobile Global Nav Handlers
-      if(openMobileNav) {
-          openMobileNav.addEventListener('click', () => {
-              globalNav.classList.remove('-translate-x-full');
-              mobileBackdrop.classList.remove('hidden');
+      // Environment Variables injected from Python
+      const currentUserEmail = {{ email | tojson }}.toLowerCase();
+      const isAdmin = {{ 'true' if isadmin else 'false' }};
+      const devices = {{ devices | tojson }};
+
+      // Leaflet Map Tracking
+      let currentMarkers = [];
+      let currentPolylines = [];
+      let sosMarkers = {};
+
+      // Toast Notification Function
+      function showToast(message, isError = false) {
+        const t = document.getElementById('uiToast');
+        t.textContent = message;
+        if (isError) t.classList.add('error');
+        else t.classList.remove('error');
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 3500);
+      }
+
+      // Sends Responder Acknowledgment to Backend API
+      async function acknowledgeSOS(deviceId) {
+        try {
+          const res = await fetch('/api/sos/acknowledge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token() }}' },
+            body: JSON.stringify({ device_id: deviceId })
           });
+          if (res.ok) showToast("Responder Status Broadcasted: You are En Route!");
+          else showToast("Could not acknowledge SOS", true);
+        } catch (e) { showToast("Network error while acknowledging SOS", true); }
       }
 
-      function closeGlobalNav() {
-          globalNav.classList.add('-translate-x-full');
-          setTimeout(() => mobileBackdrop.classList.add('hidden'), 300);
-      }
-
-      if(closeMobileNav) closeMobileNav.addEventListener('click', closeGlobalNav);
-      if(mobileBackdrop) mobileBackdrop.addEventListener('click', closeGlobalNav);
-
-      // 2. Fleet Sidebar Toggle Handler
+      // Sidebar Interaction Logic
+      if (openMobileNav) openMobileNav.addEventListener('click', () => { globalNav.classList.remove('-translate-x-full'); mobileBackdrop.classList.remove('hidden'); });
+      function closeGlobalNav() { globalNav.classList.add('-translate-x-full'); setTimeout(() => mobileBackdrop.classList.add('hidden'), 300); }
+      if (closeMobileNav) closeMobileNav.addEventListener('click', closeGlobalNav);
+      if (mobileBackdrop) mobileBackdrop.addEventListener('click', closeGlobalNav);
+      
+      // Toggles the Device Overlap Sidebar visibility
+      if (closeFleetMobile) closeFleetMobile.addEventListener('click', toggleFleetPanel);
       function toggleFleetPanel() {
-          isFleetOpen = !isFleetOpen;
-          if (isFleetOpen) {
-              deviceSidebar.classList.remove('-translate-x-full');
-          } else {
-              deviceSidebar.classList.add('-translate-x-full');
-          }
+        isFleetOpen = !isFleetOpen;
+        if (isFleetOpen) deviceSidebar.classList.remove('-translate-x-full');
+        else deviceSidebar.classList.add('-translate-x-full');
 
-          if(window.innerWidth >= 768) {
-              globalNav.style.pointerEvents = 'none';
-              setTimeout(() => { globalNav.style.pointerEvents = 'auto'; }, 400);
-          } else {
-              closeGlobalNav();
-          }
-          setTimeout(() => { map.invalidateSize(); }, 300);
+        // Prevent clicking through the Global Nav on desktop during transitions
+        if (window.innerWidth >= 768) { globalNav.style.pointerEvents = 'none'; setTimeout(() => { globalNav.style.pointerEvents = 'auto'; }, 400); } 
+        else closeGlobalNav();
+        
+        // Tells Leaflet Map to resize since DOM elements shifted
+        setTimeout(() => { map.invalidateSize(); }, 300);
       }
 
-      if(desktopFleetToggle) {
-          desktopFleetToggle.addEventListener('click', (e) => {
-              e.preventDefault();
-              toggleFleetPanel();
-          });
+      // Switches Sidebar filters (My Devices vs Circle Devices)
+      function openFleetPanel(mode) {
+        viewMode = mode;
+        renderFleet(); // Re-render HTML cards
+        if (!isFleetOpen) toggleFleetPanel(); // Slide out panel
+        if (window.innerWidth < 768) closeGlobalNav(); // Auto-hide global nav on mobile
       }
 
-      if (closeFleetMobile) {
-          closeFleetMobile.addEventListener('click', toggleFleetPanel);
-      }
+      if (myDevicesBtn) myDevicesBtn.addEventListener('click', (e) => { e.preventDefault(); openFleetPanel('personal'); });
+      if (circleDevicesBtn) circleDevicesBtn.addEventListener('click', (e) => { e.preventDefault(); openFleetPanel('circle'); });
+      if (globalFleetToggleBtn) globalFleetToggleBtn.addEventListener('click', (e) => { e.preventDefault(); openFleetPanel('global'); });
 
-      // 3. MAP INITIALIZATION
+      // Initialize Leaflet Map
       const map = L.map('map', { zoomControl: false }).setView([0, 0], 2);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+      // Establish WebSocket Connection
+      const socket = io();
 
-      const devices = {{ devices_json | safe }};
-      let validLocations = [];
+      // Handle Incoming SOS Broadcats
+      socket.on('sos_alert', function(data) {
+        
+        // Mitigate breadcrumb spam: Just smoothly move the existing marker if it's an automated background ping
+        if (data.is_breadcrumb) {
+          if (sosMarkers[data.device_id]) sosMarkers[data.device_id].setLatLng([data.latitude, data.longitude]);
+          return;
+        }
 
-      devices.forEach(dev => {
-          if (dev.latitude && dev.longitude) {
-              const markerHtml = `<div style="background: rgba(24, 24, 27, 0.9); border: 2px solid #818cf8; border-radius: 50%; width: 16px; height: 16px; box-shadow: 0 0 12px rgba(129, 140, 248, 0.6);"></div>`;
-              const customIcon = L.divIcon({ html: markerHtml, className: '', iconSize: [16, 16], iconAnchor: [8, 8] });
+        // Fresh Alert: Display massive UI Banner
+        const toast = document.getElementById('sosToast');
+        const toastBox = document.getElementById('sosToastBox');
+        const toastTitle = document.getElementById('sosToastTitle');
+        const toastMessage = document.getElementById('sosToastMessage');
+        const toastIcon = document.getElementById('sosToastIcon');
+        const sosFlyBtn = document.getElementById('sosFlyBtn');
+        const sosAckBtn = document.getElementById('sosAckBtn');
 
-              L.marker([dev.latitude, dev.longitude], {icon: customIcon})
-                .addTo(map)
-                .bindPopup(`<div style="font-family: sans-serif; text-align: center;"><strong style="font-size:14px; color: #f4f4f5;">${dev.device_name}</strong><br><span style="color: #a1a1aa; font-size: 11px;">🔋 ${dev.battery_level}% | ${dev.timestamp}</span></div>`);
+        toastIcon.innerText = "🚨";
+        toastBox.className = "bg-red-600 border-2 border-red-400 text-white px-6 py-4 rounded-2xl shadow-[0_10px_50px_rgba(239,68,68,0.6)] flex flex-col sm:flex-row sm:items-center justify-between gap-4";
+        toastTitle.innerText = "Critical SOS Alert";
+        toastMessage.innerText = `${esc(data.device_name)} needs immediate assistance!`;
+        toast.classList.remove('hidden');
 
-              validLocations.push([dev.latitude, dev.longitude]);
-          }
-          if (dev.history && dev.history.length > 1) {
-              const trailCoords = dev.history.filter(h => h.latitude && h.longitude).map(h => [h.latitude, h.longitude]);
-              if (trailCoords.length > 1) {
-                  L.polyline(trailCoords, { color: '#818cf8', weight: 3, opacity: 0.5, dashArray: '5, 10' }).addTo(map);
-              }
-          }
+        if (sosFlyBtn) sosFlyBtn.onclick = () => map.flyTo([data.latitude, data.longitude], 17, { animate: true, duration: 1.5 });
+        
+        // Hide "I'm En Route" if user is the victim triggering the SOS
+        const targetDevice = devices.find(d => d.device_id === data.device_id);
+        const deviceOwner = targetDevice ? (targetDevice.owner_email || "").toLowerCase() : "";
+        if (sosAckBtn && deviceOwner !== currentUserEmail) {
+          sosAckBtn.classList.remove('hidden');
+          sosAckBtn.onclick = () => acknowledgeSOS(data.device_id);
+        } else if (sosAckBtn) sosAckBtn.classList.add('hidden');
+
+        // Automatically snap map to emergency
+        map.flyTo([data.latitude, data.longitude], 17, { animate: true, duration: 1.5 });
+
+        // Add visual pulsing marker
+        const panicHtml = `<div class="animate-ping" style="background: rgba(239, 68, 68, 0.9); border: 2px solid #f87171; border-radius: 50%; width: 24px; height: 24px; box-shadow: 0 0 20px rgba(239, 68, 68, 0.8);"></div>`;
+        const panicIcon = L.divIcon({ html: panicHtml, className: '', iconSize: [24, 24], iconAnchor: [12, 12] });
+
+        const marker = L.marker([data.latitude, data.longitude], { icon: panicIcon, zIndexOffset: 1000 })
+          .addTo(map)
+          .bindPopup(`<div style="font-family: sans-serif; text-align: center; padding: 6px;">
+                  <strong style="font-size:15px; color: #ef4444; text-transform: uppercase;">🚨 SOS ACTIVE</strong><br>
+                  <strong style="font-size:14px; color: #f4f4f5;">${esc(data.device_name)}</strong><br>
+                  <span style="color: #a1a1aa; font-size: 11px;">Time: ${esc(data.timestamp)}</span><br>
+                  ${(deviceOwner !== currentUserEmail) ? `<button onclick="acknowledgeSOS('${esc(data.device_id)}')" style="margin-top:8px; background:#4f46e5; color:white; font-weight:800; font-size:10px; padding:6px 12px; border-radius:8px; text-transform:uppercase;">🚑 I'm En Route</button>` : ''}
+              </div>`).openPopup();
+        
+        // Track the marker for future breadcrumb movement
+        sosMarkers[data.device_id] = marker;
+        
+        // Device Vibration feedback
+        if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 1000]);
       });
-      // Tell the map to automatically zoom out just enough to fit EVERY coordinate in the array
-      if (validLocations.length > 0) {
-          map.fitBounds(validLocations, { padding: [50, 50], animate:true });
-      } else {
-          map.setView([0, 0], 2);
+
+      // Handle Responder Acknowledgment Socket
+      socket.on('sos_acknowledged', function(data) {
+        const toast = document.getElementById('sosToast');
+        const toastBox = document.getElementById('sosToastBox');
+        const toastIcon = document.getElementById('sosToastIcon');
+        const toastTitle = document.getElementById('sosToastTitle');
+        const toastMessage = document.getElementById('sosToastMessage');
+        const sosAckBtn = document.getElementById('sosAckBtn');
+
+        toast.classList.remove('hidden');
+        toastBox.className = "bg-indigo-600 border-2 border-indigo-400 text-white px-6 py-4 rounded-2xl shadow-[0_10px_50px_rgba(79,70,229,0.6)] flex flex-col sm:flex-row sm:items-center justify-between gap-4";
+        toastIcon.innerText = "🚑";
+        toastTitle.innerText = "Responder En Route";
+        toastMessage.innerText = `${esc(data.responder_name)} acknowledged the SOS at ${esc(data.timestamp)} and is heading to the location!`;
+        if (sosAckBtn) sosAckBtn.classList.add('hidden');
+      });
+
+      // Handle Emergency Resolved Socket
+      socket.on('sos_resolved', function(data) {
+        const toast = document.getElementById('sosToast');
+        toast.classList.add('hidden');
+        showToast(`SOS Resolved by ${esc(data.resolved_by)}`);
+        
+        // Safely update JS State machine without reloading page
+        const dev = devices.find(d => d.device_id === data.device_id);
+        if (dev) dev.lost_mode = false;
+        
+        // Clear emergency map marker
+        if (sosMarkers[data.device_id]) {
+          map.removeLayer(sosMarkers[data.device_id]);
+          delete sosMarkers[data.device_id];
+        }
+        renderFleet(); // Re-render Sidebar and standard map pins
+      });
+
+      // Core Map & Sidebar Rendering Engine
+      function renderFleet() {
+        // Clear previous map layers
+        currentMarkers.forEach(m => map.removeLayer(m));
+        currentPolylines.forEach(p => map.removeLayer(p));
+        currentMarkers = [];
+        currentPolylines = [];
+        let validLocations = [];
+
+        // Apply HTML hide/show logic based on current View Mode
+        const cards = document.querySelectorAll('.device-card');
+        let visibleCount = 0;
+        cards.forEach(card => {
+          const owner = card.getAttribute('data-owner');
+          const isPeer = card.getAttribute('data-peer') === 'true';
+          const isLostMode = card.getAttribute('data-lost-mode') === 'true';
+          
+          let show = false;
+          if (isLostMode) {
+              show = true; // Security feature: Always show active distress beacons regardless of current filter tab
+          } else if (viewMode === 'global' && isAdmin) {
+              show = true; // Admin System View
+          } else if (viewMode === 'circle') {
+              show = isPeer; // Care Circle Peer View
+          } else {
+              show = (owner === currentUserEmail); // Personal Vault View (Default)
+          }
+          
+          card.style.display = show ? 'block' : 'none';
+          if (show) visibleCount++;
+        });
+
+        // Update Title Counter
+        if (fleetSidebarTitle) {
+          if (viewMode === 'global') fleetSidebarTitle.innerText = `All System Devices (${visibleCount})`;
+          else if (viewMode === 'circle') fleetSidebarTitle.innerText = `Care Circle Devices (${visibleCount})`;
+          else fleetSidebarTitle.innerText = `My Tracked Devices (${visibleCount})`;
+        }
+
+        // Filter JavaScript Map Objects
+        const devicesToShow = devices.filter(dev => {
+          const owner = (dev.owner_email || currentUserEmail).toLowerCase();
+          if (dev.lost_mode) return true; // Security feature
+          if (viewMode === 'global' && isAdmin) return true;
+          if (viewMode === 'circle') return dev.is_circle_peer;
+          return owner === currentUserEmail;
+        });
+
+        // Loop array and draw Map Pins and Polylines
+        devicesToShow.forEach(dev => {
+          if (dev.latitude && dev.longitude) {
+            const isDistress = Boolean(dev.lost_mode);
+            const isWelfare = Boolean(dev.welfare_check);
+
+            let markerHtml = `<div style="background: rgba(24, 24, 27, 0.9); border: 2px solid #818cf8; border-radius: 50%; width: 16px; height: 16px; box-shadow: 0 0 12px rgba(129, 140, 248, 0.6);"></div>`;
+            if (isDistress) markerHtml = `<div class="animate-ping" style="background: rgba(239, 68, 68, 0.95); border: 2px solid #fca5a5; border-radius: 50%; width: 22px; height: 22px; box-shadow: 0 0 20px rgba(239, 68, 68, 0.9);"></div>`;
+            else if (isWelfare) markerHtml = `<div style="background: rgba(245, 158, 11, 0.95); border: 2px solid #fde68a; border-radius: 50%; width: 18px; height: 18px; box-shadow: 0 0 15px rgba(245, 158, 11, 0.8);"></div>`;
+
+            const customIcon = L.divIcon({ html: markerHtml, className: '', iconSize: isDistress ? [22, 22] : [16, 16], iconAnchor: isDistress ? [11, 11] : [8, 8] });
+
+            let locationStatus = (dev.latitude === null || dev.longitude === null) ? "Location Unavailable" : "Live Location";
+            const vitalsLabel = (dev.battery_level !== null && dev.battery_level !== undefined) ? `🔋 ${esc(dev.battery_level)}%` : `🚨 ${locationStatus}`;
+
+            const isVictim = (dev.owner_email || currentUserEmail).toLowerCase() === currentUserEmail;
+            const ackHtml = (isDistress && !isVictim) ? `<br><button onclick="acknowledgeSOS('${esc(dev.device_id)}')" style="margin-top:6px; background:#4f46e5; color:white; font-weight:800; font-size:10px; padding:5px 10px; border-radius:6px; text-transform:uppercase;">🚑 I'm En Route</button>` : '';
+
+            const marker = L.marker([dev.latitude, dev.longitude], { icon: customIcon, zIndexOffset: isDistress ? 900 : 0 })
+              .addTo(map)
+              .bindPopup(`<div style="font-family: sans-serif; text-align: center;">
+                ${isDistress ? '<strong style="font-size:12px; color:#ef4444; text-transform:uppercase;">🚨 SOS ACTIVE</strong><br>' : ''}
+                ${!isDistress && isWelfare ? '<strong style="font-size:11px; color:#fbbf24; text-transform:uppercase;">⚠️ NEEDS ATTENTION</strong><br>' : ''}
+                <strong style="font-size:14px; color: #f4f4f5;">${esc(dev.device_name)}</strong><br>
+                <span style="color: #a1a1aa; font-size: 11px;">${vitalsLabel} | ${esc(dev.timestamp)}</span>
+                ${ackHtml}
+              </div>`);
+
+            currentMarkers.push(marker);
+            validLocations.push([dev.latitude, dev.longitude]);
+          }
+
+          // Render Breadcrumb Trails (History Polylines)
+          if (dev.history && dev.history.length > 1) {
+            const trailCoords = dev.history.filter(h => h.latitude && h.longitude).map(h => [h.latitude, h.longitude]);
+            if (trailCoords.length > 1) {
+              const polyline = L.polyline(trailCoords, { color: dev.lost_mode ? '#ef4444' : '#818cf8', weight: 3, opacity: 0.6, dashArray: '5, 10' }).addTo(map);
+              currentPolylines.push(polyline);
+            }
+          }
+        });
+
+        // Center map automatically around all visible pins
+        if (validLocations.length > 0) map.fitBounds(validLocations, { padding: [50, 50], animate: true });
+        else map.setView([0, 0], 2);
       }
 
-      // 4. Fly to device logic
+      // Initial Bootstrap Render on Load
+      renderFleet();
+
+      // Pan to specific device when Sidebar Card is clicked
       function focusDevice(deviceId) {
-          const device = devices.find(d => d.device_id === deviceId);
-          if (device && device.latitude && device.longitude) {
-            //Fly to the device's coordinates with a smooth animation zoom level of 14
-              map.flyTo([device.latitude, device.longitude], 14, { animate:true, duration: 1.5 });
-          }else {
-            showToast('Location Coordinates Unavailable', true);
-          }
+        const device = devices.find(d => d.device_id === deviceId);
+        if (device && device.latitude && device.longitude) {
+          map.flyTo([device.latitude, device.longitude], 15, { animate: true, duration: 1.5 });
+          // Automatically close sidebar on mobile to reveal map
+          if (window.innerWidth < 768 && isFleetOpen) toggleFleetPanel();
+        } else {
+          showToast('Location Coordinates Unavailable', true);
+        }
       }
     </script>
   </body>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Provision Hardware | Sentinel</title>
+    <title>Add Device | Sentinel</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       ::-webkit-scrollbar {
@@ -55,10 +55,10 @@
           </svg>
         </div>
         <h1 class="text-2xl font-extrabold text-white tracking-tight">
-          Provision Hardware
+          Add New Device
         </h1>
         <p class="text-zinc-400 text-sm mt-2 font-medium">
-          Configure deployment parameters for the new node.
+          Choose what type of device you want to connect.
         </p>
       </div>
 
@@ -68,15 +68,16 @@
         action="/enroll"
         class="space-y-6 relative z-10"
       >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <div>
           <label
             class="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-2"
-            >1. Device Designation</label
+            >1. Device Name</label
           >
           <input
             type="text"
             name="device_name"
-            placeholder="e.g. Alpha-Node-01"
+            placeholder="e.g. Dad's iPhone"
             required
             autocomplete="off"
             autofocus
@@ -87,7 +88,7 @@
         <div>
           <label
             class="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-2"
-            >2. Target Architecture</label
+            >2. Device Type</label
           >
           <div class="grid grid-cols-3 gap-3">
             <label class="cursor-pointer group">
@@ -161,7 +162,7 @@
             type="submit"
             class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-[0_4px_15px_rgba(79,70,229,0.3)] transition-all duration-300 text-xs tracking-widest uppercase flex justify-center items-center space-x-2"
           >
-            <span>Generate Deployment Script</span>
+            <span>Continue to Setup</span>
             <svg
               class="w-4 h-4"
               fill="none"
@@ -181,7 +182,7 @@
             href="/dashboard"
             class="block w-full py-3.5 text-center bg-zinc-800/50 hover:bg-zinc-800 border border-zinc-700/50 text-zinc-400 hover:text-white font-bold rounded-xl transition-all text-xs tracking-widest uppercase"
           >
-            Cancel Phase
+            Cancel
           </a>
         </div>
       </form>
@@ -191,11 +192,9 @@
       document
         .getElementById("enrollForm")
         .addEventListener("submit", function (e) {
-          // Find which radio button is checked
           const selectedOs = document.querySelector(
             'input[name="os_type"]:checked',
           ).value;
-          // Save it to the browser's short term memory
           sessionStorage.setItem("target_os", selectedOs);
         });
     </script>
