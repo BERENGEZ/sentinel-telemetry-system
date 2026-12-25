@@ -4,7 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN useradd --system sentinel
+RUN chmod -R a+rX . && useradd --system sentinel
 USER sentinel
 EXPOSE 5000
 # One worker only: live connections and login limits are kept in memory.
