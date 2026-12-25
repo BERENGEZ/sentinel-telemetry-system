@@ -1,76 +1,78 @@
-# 🌍 Sentinel: Enterprise IoT Telematics Platform
+# Sentinel
 
-**Sentinel** is a production-grade, full-stack fleet tracking and telemetry ingestion platform. Designed with a Zero-Trust security architecture and a highly optimized relational database, it allows users to provision hardware nodes, track live geographical coordinates, monitor battery vitals, and execute remote security protocols.
+Sentinel shows where your devices are, tells you when one goes offline or runs low on battery, and lets a family
+circle send and answer SOS alerts. It is a personal project, not an emergency service.
 
-## 🚀 Key Features
+## What it does
 
-- **Real-Time Command Center:** A sleek, dark-mode dashboard utilizing **Leaflet.js** to map fleet locations, render historical telemetry trails, and auto-focus bounding boxes.
-- **Role-Based Access Control (RBAC):** Built-in "Admin Mode" dashboard logic. Standard operatives only see their assigned hardware; System Admins visualize the entire global fleet dynamically.
-- **Cross-Platform Edge Agents:** Includes native, auto-generated deployment payloads for device tracking:
-  - **Windows:** Persistent PowerShell daemon running under `NT AUTHORITY\SYSTEM` (bypasses battery throttling).
-  - **Linux:** Background `systemd` daemon utilizing Wi-Fi NetworkManager triangulation and IP fallbacks.
-  - **Mobile:** Configuration macros for iOS (Apple Shortcuts) and Android (Automate).
-- **Panic Protocol & Webhooks:** Integrated event-driven Discord webhooks for instant low-battery alerts and remote "Lost Mode" triggers.
-- **Asynchronous UX:** Dynamic map rendering and background API fetches ensure the UI never freezes during data ingestion.
+| Section | What it is for |
+| --- | --- |
+| **Map** | Live positions of your devices, your circle's devices and any open SOS |
+| **Devices** | Add, rename, remove, see setup steps, mark as lost |
+| **Circle** | Create or join a private group and invite people |
+| **SOS** | Raise an alert, see its history |
+| **Settings** | Profile, password, sign out, delete account |
+| **Admin** | All users and devices, maintenance mode (administrator only) |
 
----
+Alerts are also sent to Discord if a webhook is set.
 
-## 🛠️ Tech Stack & Architecture
+## How the code is organised
 
-### Backend & API
+```
+app.py               entry point for gunicorn
+sentinel/
+  config.py          settings from environment variables
+  db.py              database connection and tables
+  security.py        sign-in, permissions, attempt limits
+  devices.py         device queries
+  sos.py             SOS: raise, move, acknowledge, resolve
+  realtime.py        live updates (Socket.IO)
+  alerts.py          Discord messages
+  tasks.py           offline check, deleting old locations
+  routes/            one file per section, plus api.py for devices
+templates/           pages; layout.html holds the menu, base.html the page head
+static/              app.css, page scripts and the libraries they use
+tests/               run with tests/run.sh
+```
 
-- **Python / Flask:** Core REST API and routing.
-- **Gunicorn:** Multi-worker WSGI server for concurrent telemetry ingestion.
-- **PostgreSQL:** Relational database utilizing `LEFT JOIN LATERAL` optimization for high-speed coordinate queries.
-- **Werkzeug:** Cryptographic password hashing and session management.
-
-### Frontend
-
-- **Tailwind CSS:** Utility-first framework for a responsive, enterprise-grade UI.
-- **Leaflet.js & OpenStreetMap:** High-performance interactive mapping.
-- **Jinja2:** Server-side HTML templating with secure boolean state passing.
-
-### Infrastructure & DevOps (The Proxmox Lab)
-
-- **Docker & Docker Compose:** Fully containerized microservices (API + Database).
-- **Cloudflare Tunnels:** Public internet traffic routing without exposing origin server IPs or opening firewall ports.
-- **Tailscale (WireGuard):** Zero-Trust, passwordless SSH access for secure, backend server management.
-- **Environment Isolation:** Strict `.env` credential management ensuring zero hardcoded secrets in the codebase.
-
----
-
-## 🔒 Security Posture
-
-Sentinel was engineered with enterprise security standards in mind:
-
-1. **Zero-Trust Access:** Admin SSH access is restricted exclusively to authenticated Tailscale network nodes.
-2. **Obfuscated Origin:** Public traffic is routed through Cloudflare, preventing DDoS attacks and IP scanning.
-3. **SQL Injection Prevention:** 100% of database interactions utilize `psycopg2` parameterized queries.
-4. **Environment Variables:** Application keys, database credentials, and admin fallbacks are strictly managed via Docker `.env` files and stripped from source control.
-
----
-
-## ⚙️ Local Deployment
-
-To run Sentinel locally or on a private server:
-
-**1. Clone the repository**
+## Run it
 
 ```bash
-git clone https://github.com/BERENGEZ/sentinel-telemetry-system.git
-cd sentinel
-
-**2. Configure the environment**
-Create a .env file in the root directory and populate your secrets:
-
-FLASK_SECRET_KEY=your_super_secret_key
-POSTGRES_DB=sentinel_data
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=your_database_password
-DISCORD_WEBHOOK_URL=your_discord_webhook
-ADMIN_EMAIL=admin@yourdomain.com
-ADMIN_PASS=secure_admin_password
-
-**3. Launch the fleet**
-Docker compose up -d
+cp .env.example .env    # then fill it in
+docker compose up -d --build
 ```
+
+The code is built into the image, so run the second command again after every change.
+
+## Test it
+
+```bash
+tests/run.sh
+```
+
+This uses throwaway containers and never touches the live database.
+
+## Back up and restore
+
+```bash
+docker exec sentinel_db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > sentinel.dump
+docker exec -i sentinel_db sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sentinel.dump
+```
+
+Keep a copy of the dump on another machine.
+
+## Device API
+
+Devices send `POST /api/heartbeat` with an `X-API-Key` header and a JSON body:
+
+```json
+{"latitude": 41.9, "longitude": 12.5, "battery_level": 80}
+```
+
+`POST /api/sos` with the same header raises an SOS. It is accepted even without a position.
+
+## Security notes
+
+- Secrets live only in `.env`, which is ignored by git and left out of the Docker image.
+- The database accepts connections from the server itself only. The website is reached through a Cloudflare tunnel.
+- Run one gunicorn worker only: live connections and sign-in limits are kept in memory.

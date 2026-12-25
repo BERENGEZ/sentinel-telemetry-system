@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Join {{ circle.name }}{% endblock %}
+{% block content %}
+<div class="page">
+  <section class="card">
+    <h1>Join {{ circle.name }}?</h1>
+    <p>Its members will see where your devices are and get your SOS alerts. You will see theirs.</p>
+    {% if user.circle_id %}<p class="notice error">You will leave {{ user.circle_name }}, because you can only be in one circle.</p>{% endif %}
+    <form class="row" method="post" action="{{ url_for('circle.join') }}">
+      {{ ui.csrf() }}
+      <input type="hidden" name="invite_code" value="{{ circle.invite_code }}">
+      <input type="hidden" name="confirmed" value="1">
+      <button class="btn primary">Join circle</button>
+      <a class="btn" href="{{ url_for('circle.page') }}">Not now</a>
+    </form>
+  </section>
+</div>
+{% endblock %}

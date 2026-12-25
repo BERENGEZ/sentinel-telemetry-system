@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="head">
+    <h1>Settings</h1>
+    <form method="post" action="{{ url_for('auth.logout') }}">{{ ui.csrf() }}<button class="btn">Sign out</button></form>
+  </div>
+  <form class="card" method="post" action="{{ url_for('settings.profile') }}">
+    {{ ui.csrf() }}
+    <h2>Profile</h2>
+    <p class="muted small">Signed in as {{ user.email }}</p>
+    <div class="grid">
+      <label class="field">Title
+        <select name="prefix">
+          <option value="">None</option>
+          {% for p in prefixes %}<option {% if user.prefix == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">Full name<input name="full_name" value="{{ user.full_name or '' }}" maxlength="255" autocomplete="name" required></label>
+      <label class="field">Phone number<input type="tel" name="phone_number" value="{{ user.phone_number or '' }}" maxlength="50" autocomplete="tel"></label>
+      <label class="field">City<input name="place_of_stay" value="{{ user.place_of_stay or '' }}" maxlength="255"></label>
+    </div>
+    <div><button class="btn primary">Save profile</button></div>
+  </form>
+  <form class="card" method="post" action="{{ url_for('settings.password') }}">
+    {{ ui.csrf() }}
+    <h2>Password</h2>
+    <div class="grid">
+      <label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label class="field">New password<input type="password" name="new_password" minlength="{{ min_password }}" autocomplete="new-password" required></label>
+      <label class="field">Repeat new password<input type="password" name="confirm_password" minlength="{{ min_password }}" autocomplete="new-password" required></label>
+    </div>
+    <div><button class="btn primary">Change password</button></div>
+  </form>
+  {% if not user.is_admin %}
+  <details class="card">
+    <summary>Delete account</summary>
+    <form class="stack" method="post" action="{{ url_for('settings.delete_account') }}" data-confirm="Delete your account for good?">
+      {{ ui.csrf() }}
+      <p>This erases your profile, devices, location history and SOS history. It cannot be undone.</p>
+      <label class="field">Password<input type="password" name="current_password" autocomplete="current-password" required></label>
+      <div><button class="btn danger">Delete my account</button></div>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

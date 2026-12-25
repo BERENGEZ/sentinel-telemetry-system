@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block title %}Devices{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="head">
+    <h1>Your devices</h1>
+    <a class="btn primary" href="{{ url_for('devices.enroll') }}">Add device</a>
+  </div>
+  {% for device in devices %}
+  <section class="card">
+    <div class="row between">
+      <div>
+        <h2>{{ device.device_name }}</h2>
+        <p class="muted small">
+          {% if device.last_seen %}Seen {{ ui.when(device.last_seen, relative=True) }}{% if device.battery_level is not none %}, battery {{ device.battery_level }}%{% endif %}{% else %}Waiting for its first report{% endif %}
+        </p>
+      </div>
+      {{ ui.device_status(device) }}
+    </div>
+    {% if device.lost %}<p class="small muted">Everyone in your circle can see that this device is lost.</p>{% endif %}
+    <div class="row">
+      <a class="btn" href="{{ url_for('devices.setup', device_id=device.device_id) }}">Setup steps</a>
+      <form method="post" action="{{ url_for('devices.set_lost', device_id=device.device_id) }}">
+        {{ ui.csrf() }}<input type="hidden" name="lost" value="{{ 0 if device.lost else 1 }}">
+        <button class="btn">{{ 'Mark as found' if device.lost else 'Mark as lost' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('devices.remove', device_id=device.device_id) }}" data-confirm="Remove {{ device.device_name }} and its location history?">
+        {{ ui.csrf() }}<button class="btn danger">Remove</button>
+      </form>
+    </div>
+    <details>
+      <summary class="small">Rename</summary>
+      <form class="row" method="post" action="{{ url_for('devices.rename', device_id=device.device_id) }}">
+        {{ ui.csrf() }}
+        <label class="field">New name<input name="device_name" value="{{ device.device_name }}" maxlength="100" required></label>
+        <button class="btn" style="align-self: flex-end">Save</button>
+      </form>
+    </details>
+  </section>
+  {% else %}
+  <section class="card empty">
+    <p>You have not added a device yet.</p>
+    <a class="btn primary" href="{{ url_for('devices.enroll') }}">Add your first device</a>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

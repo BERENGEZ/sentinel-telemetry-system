@@ -1,4 +1,3 @@
-version: "3.8"
 services:
   db:
     image: postgis/postgis:15-3.3
@@ -9,35 +8,47 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # this machine only; use an SSH tunnel from elsewhere
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-  redis:
+  redis: # not used by the app at the moment
     image: redis:7-alpine
     container_name: sentinel_redis
     restart: always
-    ports:
-      - "6379:6379"
 
   sentinel_api:
     build: .
     container_name: sentinel_api
     restart: always
-    volumes:
-      - .:/app
-    env_file:
-      - .env
     environment:
-      # We only need to declare the ones that are renamed for other containers
-      - DB_HOST=db
-      - REDIS_HOST=redis
-      - POSTGRES_DB=${DB_NAME}
-      - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      DB_HOST: db
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASS: ${ADMIN_PASS:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PLACE: ${ADMIN_PLACE:-}
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
+      PUBLIC_URL: ${PUBLIC_URL:-https://sentinel.barakaberenge.com}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
 
   cloudflared:
     image: cloudflare/cloudflared:latest

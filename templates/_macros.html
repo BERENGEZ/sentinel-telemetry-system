@@ -1,0 +1,23 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro when(ts, relative=False, empty='Never') %}
+{%- if ts %}<time datetime="{{ ts | iso }}"{% if relative %} data-ago{% endif %}>{{ ts.strftime('%Y-%m-%d %H:%M') }} UTC</time>{% else %}{{ empty }}{% endif -%}
+{% endmacro %}
+
+{% macro flashes() %}
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="notice {{ category }}" role="status">{{ message }}</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro device_status(device) %}
+{%- if device.lost %}<span class="pill lost">Lost</span>
+{%- else %}<span class="pill {{ device.status }}">{{ {'online': 'Online', 'offline': 'Offline', 'waiting': 'Not set up'}[device.status] }}</span>
+{%- endif %}
+{% endmacro %}
+
+{% macro sos_status(event) %}<span class="pill {{ event.status }}">{{ {'active': 'Active', 'acknowledged': 'Help on the way', 'resolved': 'Resolved'}[event.status] }}</span>{% endmacro %}
+
+{% macro sos_place(event) %}
+{%- if event.latitude is not none %}<a href="https://www.google.com/maps?q={{ event.latitude }},{{ event.longitude }}" target="_blank" rel="noopener">View location</a>{% else %}<span class="muted">No location</span>{% endif -%}
+{% endmacro %}

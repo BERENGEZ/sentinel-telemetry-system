@@ -1,0 +1,8 @@
+{% extends "signed_out.html" %}
+{% block title %}Maintenance{% endblock %}
+{% block card %}
+<h1>Sentinel is being updated</h1>
+<p class="muted">The map and device pages are paused for a short while. SOS still works, and your devices keep reporting.</p>
+<a class="btn primary" href="{{ url_for('sos.page') }}">Open SOS</a>
+{% if not user %}<a class="btn" href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}
+{% endblock %}

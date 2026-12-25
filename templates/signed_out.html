@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block body %}
+<main class="center">
+  <div class="card {% block card_class %}{% endblock %}">
+    {{ ui.flashes() }}
+    {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
+    {% block card %}{% endblock %}
+  </div>
+</main>
+{% endblock %}

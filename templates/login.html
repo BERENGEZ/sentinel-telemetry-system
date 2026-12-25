@@ -1,72 +1,12 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sentinel | Secure Login</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-      ::-webkit-scrollbar { width: 8px; }
-      ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: rgba(82, 82, 91, 0.5); border-radius: 10px; }
-      ::-webkit-scrollbar-thumb:hover { background: rgba(113, 113, 122, 0.8); }
-    </style>
-  </head>
-
-  <body class="bg-zinc-950 text-zinc-200 font-sans antialiased flex flex-col min-h-screen relative overflow-x-hidden items-center justify-center p-4">
-    <!-- AMBIENT GLOWS -->
-    <div class="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
-    <div class="fixed bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-zinc-500/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
-
-    <!-- MAIN DARK GLASS PANEL -->
-    <div class="w-full max-w-md bg-zinc-900/60 backdrop-blur-2xl border border-zinc-700/50 p-8 md:p-10 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] relative z-10 group overflow-hidden">
-      <div class="absolute -right-10 -top-10 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-colors pointer-events-none"></div>
-      
-      <div class="text-center mb-8 relative z-10">
-        <div class="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-zinc-800/80 border border-zinc-700/50 text-indigo-400 mb-5 shadow-[0_0_15px_rgba(99,102,241,0.15)]">
-          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-          </svg>
-        </div>
-        <h1 class="text-2xl font-extrabold text-white tracking-tight">
-          Welcome Back
-        </h1>
-        <p class="text-zinc-400 text-sm mt-2 font-medium">
-          Sign in to your Sentinel dashboard.
-        </p>
-      </div>
-
-      {% if error %}
-      <div class="mb-6 p-4 rounded-xl bg-red-500/10 backdrop-blur-sm border border-red-500/30 text-red-400 text-sm font-medium flex items-center space-x-3 shadow-sm relative z-10">
-        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-        </svg>
-        <span>{{ error }}</span>
-      </div>
-      {% endif %}
-
-      <form action="/login" method="POST" class="space-y-6 relative z-10">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        
-        <div>
-          <label class="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-2">Email Address</label>
-          <input type="email" name="email" required placeholder="you@youremail.com" class="w-full bg-zinc-950/50 border border-zinc-700/50 focus:bg-zinc-900 focus:border-indigo-500/50 rounded-xl px-4 py-3.5 text-sm text-white placeholder-zinc-600 outline-none transition shadow-inner" />
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-2">Password</label>
-          <input type="password" name="password" required placeholder="••••••••" class="w-full bg-zinc-950/50 border border-zinc-700/50 focus:bg-zinc-900 focus:border-indigo-500/50 rounded-xl px-4 py-3.5 text-sm text-white placeholder-zinc-600 outline-none transition shadow-inner" />
-        </div>
-
-        <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-[0_4px_15px_rgba(79,70,229,0.3)] transition-all duration-300 text-xs tracking-widest uppercase mt-4">
-          Sign In
-        </button>
-      </form>
-
-      <p class="text-center text-sm font-medium text-zinc-500 mt-8 relative z-10">
-        Need an account?
-        <a href="/register" class="text-indigo-400 hover:text-indigo-300 font-bold ml-1 transition-colors">Register here</a>
-      </p>
-    </div>
-  </body>
-</html>
+{% extends "signed_out.html" %}
+{% block title %}Sign in{% endblock %}
+{% block card %}
+<h1>Sign in to Sentinel</h1>
+<form class="stack" method="post" action="{{ url_for('auth.login') }}">
+  {{ ui.csrf() }}
+  <label class="field">Email<input type="email" name="email" value="{{ email or '' }}" autocomplete="username" required></label>
+  <label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label>
+  <button class="btn primary">Sign in</button>
+</form>
+<p class="muted">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+{% endblock %}

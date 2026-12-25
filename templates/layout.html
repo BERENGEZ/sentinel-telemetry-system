@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% macro link(name, url, label, icon, extra='') %}
+<a class="item {{ extra }}" href="{{ url }}"{% if section == name %} aria-current="page"{% endif %}>
+  <svg viewBox="0 0 24 24" aria-hidden="true">{{ icon | safe }}</svg><span>{{ label }}</span>
+</a>
+{% endmacro %}
+{% block body %}
+<div class="shell">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">Sentinel</a>
+    {{ link('map', url_for('main.dashboard'), 'Map', '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>') }}
+    {{ link('devices', url_for('devices.page'), 'Devices', '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>') }}
+    {{ link('circle', url_for('circle.page'), 'Circle', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.400M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>') }}
+    {{ link('sos', url_for('sos.page'), 'SOS', '<path d="M12 3 2.5 20h19L12 3zM12 10v4M12 17h.01"/>', 'danger') }}
+    {{ link('settings', url_for('settings.page'), 'Settings', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>') }}
+    {% if user.is_admin %}
+    {{ link('admin', url_for('admin.page'), 'Admin', '<path d="M12 3 4.5 6v5.5c0 4.5 3.200 8 7.5 9.5 4.300-1.5 7.5-5 7.5-9.5V6L12 3z"/>') }}
+    {% endif %}
+    <div class="who small muted" title="{{ user.email }}">{{ user.display_name }}</div>
+  </nav>
+  <div class="content">
+    <div id="sos-banners"></div>
+    {% set messages = ui.flashes() %}
+    {% if messages.strip() %}<div style="padding: 16px 24px 0">{{ messages }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+{% endblock %}

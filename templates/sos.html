@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% block title %}SOS{% endblock %}
+{% block content %}
+<div class="page">
+  <section class="card sos-stage">
+    <button id="sos-button" type="button">SOS</button>
+    <p id="sos-status" role="status">Press to alert {{ 'your circle' if user.circle_id else 'the administrator' }}</p>
+    <p id="sos-detail" class="muted"></p>
+    <div class="row">
+      <button id="sos-safe" class="btn primary" type="button" hidden>I'm safe, end SOS</button>
+      <button id="siren" class="btn" type="button">Sound the siren</button>
+    </div>
+    {% if not user.circle_id %}<p class="notice error">You are not in a circle, so no family member will be alerted. <a href="{{ url_for('circle.page') }}">Set up a circle</a></p>{% endif %}
+    <p class="muted small">Sentinel is a personal project. In danger, call the emergency services first.</p>
+  </section>
+
+  <section class="card">
+    <h2>SOS history</h2>
+    {% if history %}
+    <div class="list">
+      {% for event in history %}
+      <div class="row between">
+        <div>
+          <strong>{{ event.full_name or event.email }}</strong>{% if event.device_name %} <span class="muted">({{ event.device_name }})</span>{% endif %}
+          <div class="muted small">{{ ui.when(event.timestamp) }}. {{ ui.sos_place(event) }}</div>
+          {% if event.acknowledged_by %}<div class="muted small">{{ event.acknowledged_by }} responded {{ ui.when(event.acknowledged_at, empty='') }}</div>{% endif %}
+          {% if event.resolved_by %}<div class="muted small">Resolved by {{ event.resolved_by }} {{ ui.when(event.resolved_at, empty='') }}</div>{% endif %}
+        </div>
+        <div class="row">
+          {{ ui.sos_status(event) }}
+          {% if event.status != 'resolved' %}
+          <form method="post" action="{{ url_for('sos.resolve', event_id=event.id) }}" data-confirm="End this SOS?">{{ ui.csrf() }}<button class="btn">Resolve</button></form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted">No SOS alerts so far.</p>{% endif %}
+  </section>
+</div>
+<script type="application/json" id="my-sos">{{ mine | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/sos.js') }}"></script>{% endblock %}

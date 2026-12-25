@@ -1,24 +1,19 @@
-name: Deploy Sentinel to Proxmox
+name: Deploy Sentinel
 
 on:
   push:
     branches: [main]
 
+concurrency: deploy
+
 jobs:
   deploy:
     runs-on: self-hosted
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Pull latest changes and restart Docker stack
+      # .env is never in the repository, so use the one kept on the server.
+      - name: Build and restart
         run: |
-          # Stop existing containers safely
-          docker compose down
-
-          # Rebuild and start the containers using environment variables
-          docker compose up --build -d
-
-          # Verify containers are running
-          docker ps
+          install -m 600 "$HOME/project-sentinel/.env" .env
+          docker compose -p project-sentinel up -d --build --wait

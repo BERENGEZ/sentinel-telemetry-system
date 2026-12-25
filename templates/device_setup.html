@@ -1,0 +1,141 @@
+{% extends "layout.html" %}
+{% block title %}Set up {{ device.device_name }}{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>Set up {{ device.device_name }}</h1>
+      <p class="muted">Follow the steps for this device. It shows up on the map after its first report.</p>
+    </div>
+    <a class="btn" href="{{ url_for('devices.page') }}">Back to devices</a>
+  </div>
+
+  <section class="card">
+    <h2>Device key</h2>
+    <p class="muted small">Already included in the steps below. Keep it private: anyone with this key can report as this device.</p>
+    <div class="row between">
+      <code id="key">{{ device.api_key }}</code>
+      <button class="btn" type="button" data-copy="key">Copy</button>
+    </div>
+  </section>
+
+  <details class="card" {% if platform == 'windows' %}open{% endif %}>
+    <summary>Windows</summary>
+    <div class="row between">
+      <p class="muted">Open PowerShell as Administrator, paste this and press Enter. It reports every 5 minutes.</p>
+      <button class="btn" type="button" data-copy="windows">Copy</button>
+    </div>
+    <pre id="windows">$dir = "$env:ProgramData\Sentinel"; if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }; $script = "$dir\tracker.ps1"; @'
+$API_KEY = "{{ device.api_key }}"
+$URL = "{{ public_url }}/api/heartbeat"
+$batt = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
+$battery = if ($batt) { [int]$batt.EstimatedChargeRemaining } else { 100 }
+Add-Type -AssemblyName System.Device
+$geo = New-Object System.Device.Location.GeoCoordinateWatcher(1)
+$geo.Start()
+$timeout = [System.Diagnostics.Stopwatch]::StartNew()
+while (($geo.Status -ne 'Ready') -and ($timeout.Elapsed.TotalSeconds -lt 12)) { Start-Sleep -Milliseconds 250 }
+$lat = 0; $lon = 0
+if ($geo.Position.Location.IsUnknown -eq $false) {
+    $lat = [double]$geo.Position.Location.Latitude
+    $lon = [double]$geo.Position.Location.Longitude
+} else {
+    try {
+        $ipInfo = Invoke-RestMethod -Uri "https://ipinfo.io/json" -TimeoutSec 5 -ErrorAction SilentlyContinue
+        if ($ipInfo -and $ipInfo.loc) {
+            $coords = $ipInfo.loc -split ','
+            $lat = [double]$coords[0]; $lon = [double]$coords[1]
+        }
+    } catch {}
+}
+$geo.Dispose()
+$payload = @{ latitude = $lat; longitude = $lon; battery_level = $battery } | ConvertTo-Json
+try { Invoke-RestMethod -Uri $URL -Method Post -Headers @{ "X-API-Key" = $API_KEY; "Content-Type" = "application/json" } -Body $payload -TimeoutSec 10 } catch {}
+'@ | Set-Content -Path $script -Encoding UTF8 -Force; $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""; $triggerBoot = New-ScheduledTaskTrigger -AtStartup; $triggerRep = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5); $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Minutes 2); Unregister-ScheduledTask -TaskName "SentinelTelemetry" -Confirm:$false -ErrorAction SilentlyContinue; Register-ScheduledTask -TaskName "SentinelTelemetry" -Action $action -Trigger @($triggerBoot, $triggerRep) -Settings $settings -User "NT AUTHORITY\SYSTEM" -RunLevel Highest | Out-Null; powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "$script"; Write-Host "Sentinel Enterprise Agent installed and running under SYSTEM context." -ForegroundColor Green</pre>
+  </details>
+
+  <details class="card" {% if platform == 'linux' %}open{% endif %}>
+    <summary>Linux</summary>
+    <div class="row between">
+      <p class="muted">Paste this into a terminal. It reports every 5 minutes.</p>
+      <button class="btn" type="button" data-copy="linux">Copy</button>
+    </div>
+    <pre id="linux">mkdir -p ~/.sentinel && cat << 'EOF' > ~/.sentinel/tracker.sh
+#!/bin/bash
+BATT=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
+[ -z "$BATT" ] && BATT=100
+LAT=0; LON=0
+if command -v /usr/libexec/geoclue-2.0/demos/where-am-i &>/dev/null; then
+    LOC_OUT=$(/usr/libexec/geoclue-2.0/demos/where-am-i 2>/dev/null)
+    LAT=$(echo "$LOC_OUT" | awk -F': ' '/Latitude/ {print $2}' | tr -d ' °')
+    LON=$(echo "$LOC_OUT" | awk -F': ' '/Longitude/ {print $2}' | tr -d ' °')
+fi
+if [ -z "$LAT" ] || [ "$LAT" = "0" ]; then
+    LOC=$(curl -s --max-time 5 https://ipinfo.io/json 2>/dev/null)
+    COORDS=$(echo "$LOC" | grep -o '"loc": "[^"]*' | cut -d'"' -f4)
+    LAT=$(echo "$COORDS" | cut -d',' -f1)
+    LON=$(echo "$COORDS" | cut -d',' -f2)
+fi
+LAT=${LAT:-0}; LON=${LON:-0}
+curl -s --max-time 10 -X POST {{ public_url }}/api/heartbeat \
+  -H "X-API-Key: {{ device.api_key }}" \
+  -H "Content-Type: application/json" \
+  -d "{\"latitude\": ${LAT}, \"longitude\": ${LON}, \"battery_level\": ${BATT}}" >/dev/null 2>&1
+EOF
+chmod +x ~/.sentinel/tracker.sh
+mkdir -p ~/.config/systemd/user
+cat << 'EOF' > ~/.config/systemd/user/sentinel.service
+[Unit]
+Description=Sentinel Device Telemetry Agent
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.sentinel/tracker.sh
+EOF
+cat << 'EOF' > ~/.config/systemd/user/sentinel.timer
+[Unit]
+Description=Run Sentinel Tracker every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now sentinel.timer
+loginctl enable-linger $USER 2>/dev/null
+~/.sentinel/tracker.sh
+echo "Sentinel Linux Background Daemon Active."</pre>
+  </details>
+
+  <details class="card" {% if platform == 'mobile' %}open{% endif %}>
+    <summary>Android and iPhone</summary>
+    <p class="muted">Both apps send a POST request with these details:</p>
+    <div class="row between"><code id="url">{{ public_url }}/api/heartbeat</code><button class="btn" type="button" data-copy="url">Copy address</button></div>
+    <h3>Android, with the Automate app</h3>
+    <ol class="steps">
+      <li>Install <strong>Automate</strong> by LlamaLab from Google Play and create a new flow.</li>
+      <li>Add <strong>Location get</strong>. Set the fix to Exact, latitude to <code>lat</code> and longitude to <code>lon</code>.</li>
+      <li>Add <strong>Battery level?</strong> and save the level as <code>batt</code>.</li>
+      <li>Add <strong>HTTP request</strong> with the address above, method POST and type JSON.<br>
+        Content: <code>{"latitude": lat, "longitude": lon, "battery_level": round(batt * 100)}</code><br>
+        Headers: <code>{"X-API-Key": "{{ device.api_key }}"}</code></li>
+      <li>Add <strong>Delay</strong> of 300 seconds, then connect it back to Location get.</li>
+      <li>Set the location permission to "Allow all the time".</li>
+    </ol>
+    <h3>iPhone, with the Shortcuts app</h3>
+    <ol class="steps">
+      <li>Create a shortcut with <strong>Get Current Location</strong> (accuracy: Best) and <strong>Get Battery Level</strong>.</li>
+      <li>Add <strong>Get Contents of URL</strong> with the address above and method POST.</li>
+      <li>Add a header <code>X-API-Key</code> with the device key.</li>
+      <li>Set the body to JSON with three number fields: <code>latitude</code>, <code>longitude</code> and <code>battery_level</code>.</li>
+      <li>In the <strong>Automation</strong> tab, run it when the charger or Wi-Fi changes, without asking.</li>
+    </ol>
+    <p class="muted small">iPhones only report when an automation runs, so they often show as offline in between.</p>
+  </details>
+</div>
+{% endblock %}

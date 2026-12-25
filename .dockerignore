@@ -1,0 +1,9 @@
+.git
+.github
+.env
+.env.*
+actions-runner
+**/__pycache__
+*.sql
+*.dump
+tests

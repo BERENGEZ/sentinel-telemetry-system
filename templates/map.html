@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}Map{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">{% endblock %}
+{% block content %}
+<div class="map-page">
+  <section class="map-list" aria-label="Devices">
+    <div class="top">
+      <h1>Map</h1>
+      {% if user.circle_id or user.is_admin %}
+      <div class="tabs">
+        <button type="button" data-view="mine" aria-pressed="true">Mine</button>
+        {% if user.circle_id %}<button type="button" data-view="circle" aria-pressed="false">Circle</button>{% endif %}
+        {% if user.is_admin %}<button type="button" data-view="all" aria-pressed="false">Everyone</button>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div id="cards"><p class="empty">Loading devices…</p></div>
+  </section>
+  <div id="map"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endblock %}
