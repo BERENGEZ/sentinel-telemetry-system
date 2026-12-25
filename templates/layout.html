@@ -22,7 +22,7 @@
   <div class="content">
     <div id="sos-banners"></div>
     {% set messages = ui.flashes() %}
-    {% if messages.strip() %}<div style="padding: 16px 24px 0">{{ messages }}</div>{% endif %}
+    {% if messages.strip() %}<div class="messages">{{ messages }}</div>{% endif %}
     {% block content %}{% endblock %}
   </div>
 </div>

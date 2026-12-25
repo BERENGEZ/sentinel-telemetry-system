@@ -13,6 +13,21 @@ let framed = false; // move the map automatically only once, never while someone
 const cards = document.getElementById("cards");
 const statusText = { online: "Online", offline: "Offline", waiting: "Not set up" };
 
+// The map runs underneath the panels, so centre on the part that stays visible.
+function covered() {
+  const list = document.querySelector(".map-list").getBoundingClientRect();
+  const top = document.getElementById("sos-banners").getBoundingClientRect().bottom;
+  return matchMedia("(max-width: 760px)").matches
+    ? { left: 0, top, bottom: innerHeight - list.top } : { left: list.right, top, bottom: 0 };
+}
+
+function goTo(latLng, zoom, animate = true) {
+  const { left, top, bottom } = covered();
+  const target = map.unproject(map.project(latLng, zoom).add([-left / 2, (bottom - top) / 2]), zoom);
+  if (animate) map.flyTo(target, zoom, { duration: 0.8 });
+  else map.setView(target, zoom);
+}
+
 function inView(device) {
   return view === "all" || (view === "mine" ? device.mine : device.circle);
 }
@@ -44,7 +59,7 @@ function select(id) {
   selected = id;
   const marker = markers[id];
   if (marker) {
-    map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.8 });
+    goTo(marker.getLatLng(), Math.max(map.getZoom(), 15));
     marker.openPopup();
   } else {
     toast("This device has not sent a position yet.", true);
@@ -98,7 +113,10 @@ function renderMap() {
   });
 
   if (reopen) markers[reopen]?.openPopup();
-  if (!framed && points.length && !showSosFromLink()) map.fitBounds(points, { padding: [60, 60], maxZoom: 15 });
+  if (!framed && points.length && !showSosFromLink()) {
+    const { left, top, bottom } = covered();
+    map.fitBounds(points, { paddingTopLeft: [left + 50, top + 50], paddingBottomRight: [50, bottom + 50], maxZoom: 15 });
+  }
   if (points.length) framed = true;
 }
 
@@ -106,14 +124,14 @@ function showSosFromLink() {
   const id = location.hash.slice(1);
   if (!id.startsWith("sos-") || !markers[id]) return false;
   framed = true;
-  map.setView(markers[id].getLatLng(), 16);
+  goTo(markers[id].getLatLng(), 16, false);
   markers[id].openPopup();
   return true;
 }
 
 function render() {
+  renderCards(); // first, because the map measures the list
   renderMap();
-  renderCards();
 }
 
 document.querySelectorAll(".tabs button").forEach((button) => {
