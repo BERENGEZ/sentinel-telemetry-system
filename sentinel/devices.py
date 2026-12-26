@@ -1,18 +1,27 @@
 """Device queries shared by the map, the devices page and the admin pages."""
 from . import config
-from .util import iso, utcnow
+from .util import iso, to_float, utcnow
 
-SELECT = """SELECT d.device_id, d.device_name, d.user_id, COALESCE(d.lost_mode, FALSE) AS lost, d.created_at,
-                   u.full_name, u.email, u.circle_id,
-                   t.battery_level, t.ip_address, t.timestamp AS last_seen,
-                   p.latitude, p.longitude, p.timestamp AS located_at
-            FROM devices d JOIN users u ON u.id = d.user_id
-            LEFT JOIN LATERAL (SELECT battery_level, ip_address, timestamp FROM telemetry
-                WHERE device_id = d.device_id ORDER BY timestamp DESC LIMIT 1) t ON true
-            LEFT JOIN LATERAL (SELECT latitude, longitude, timestamp FROM telemetry
-                WHERE device_id = d.device_id AND latitude IS NOT NULL AND longitude IS NOT NULL
-                  AND NOT (latitude = 0 AND longitude = 0)
-                ORDER BY timestamp DESC LIMIT 1) p ON true"""
+# Each device with its latest report (t) and its latest known position (p).
+SELECT = """
+    SELECT d.device_id, d.device_name, d.user_id, COALESCE(d.lost_mode, FALSE) AS lost, d.created_at,
+           u.full_name, u.email, u.circle_id,
+           t.battery_level, t.ip_address, t.timestamp AS last_seen,
+           p.latitude, p.longitude, p.timestamp AS located_at
+    FROM devices d
+    JOIN users u ON u.id = d.user_id
+    LEFT JOIN LATERAL (
+        SELECT battery_level, ip_address, timestamp FROM telemetry
+        WHERE device_id = d.device_id
+        ORDER BY timestamp DESC LIMIT 1
+    ) t ON true
+    LEFT JOIN LATERAL (
+        SELECT latitude, longitude, timestamp FROM telemetry
+        WHERE device_id = d.device_id AND latitude IS NOT NULL AND longitude IS NOT NULL
+          AND NOT (latitude = 0 AND longitude = 0)
+        ORDER BY timestamp DESC LIMIT 1
+    ) p ON true
+"""
 
 
 def status(last_seen):
@@ -48,26 +57,34 @@ def visible_to(cur, user):
     return _with_status(cur.fetchall())
 
 
-def map_data(cur, user, trail_length=50):
-    rows = visible_to(cur, user)
-    trails = {row["device_id"]: [] for row in rows}
-    if rows:
-        cur.execute(
-            """SELECT ids.device_id, h.latitude, h.longitude FROM unnest(%s) AS ids(device_id)
-               JOIN LATERAL (SELECT latitude, longitude, timestamp FROM telemetry
-                   WHERE device_id = ids.device_id AND latitude IS NOT NULL AND longitude IS NOT NULL
-                     AND NOT (latitude = 0 AND longitude = 0)
-                   ORDER BY timestamp DESC LIMIT %s) h ON true
-               ORDER BY h.timestamp DESC""", (list(trails), trail_length))
-        for point in cur.fetchall():
-            trails[point["device_id"]].append([float(point["latitude"]), float(point["longitude"])])
-    return [{
-        "id": row["device_id"], "name": row["device_name"], "owner": row["full_name"] or row["email"],
-        "mine": row["user_id"] == user["id"],
-        "circle": bool(user["circle_id"]) and row["circle_id"] == user["circle_id"] and row["user_id"] != user["id"],
-        "status": row["status"], "lost": row["lost"], "battery": row["battery_level"],
-        "last_seen": iso(row["last_seen"]), "located_at": iso(row["located_at"]),
-        "latitude": float(row["latitude"]) if row["latitude"] is not None else None,
-        "longitude": float(row["longitude"]) if row["longitude"] is not None else None,
-        "trail": trails[row["device_id"]],
-    } for row in rows]
+def get_trail(cur, device_id):
+    """The last 50 known positions, newest first."""
+    cur.execute(
+        """SELECT latitude, longitude FROM telemetry
+           WHERE device_id = %s AND latitude IS NOT NULL AND longitude IS NOT NULL
+             AND NOT (latitude = 0 AND longitude = 0)
+           ORDER BY timestamp DESC LIMIT 50""", (device_id,))
+    return [[float(row["latitude"]), float(row["longitude"])] for row in cur.fetchall()]
+
+
+def map_data(cur, user):
+    result = []
+    for row in visible_to(cur, user):
+        mine = row["user_id"] == user["id"]
+        same_circle = user["circle_id"] is not None and row["circle_id"] == user["circle_id"]
+        result.append({
+            "id": row["device_id"],
+            "name": row["device_name"],
+            "owner": row["full_name"] or row["email"],
+            "mine": mine,
+            "circle": same_circle and not mine,
+            "status": row["status"],
+            "lost": row["lost"],
+            "battery": row["battery_level"],
+            "last_seen": iso(row["last_seen"]),
+            "located_at": iso(row["located_at"]),
+            "latitude": to_float(row["latitude"]),
+            "longitude": to_float(row["longitude"]),
+            "trail": get_trail(cur, row["device_id"]),
+        })
+    return result

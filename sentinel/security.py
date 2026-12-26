@@ -1,6 +1,5 @@
 import hashlib
 import time
-from collections import defaultdict
 from functools import wraps
 
 from flask import g, jsonify, redirect, request, session, url_for
@@ -89,29 +88,22 @@ def client_ip():
 
 
 class RateLimiter:
-    """Counts attempts in memory. Enough because the app runs as a single worker."""
+    """Counts recent attempts in memory. This works because the app runs as one process."""
 
     def __init__(self, limit, seconds):
-        self.limit, self.seconds = limit, seconds
-        self.hits = defaultdict(list)
+        self.limit = limit
+        self.seconds = seconds
+        self.hits = {}  # key -> times of recent attempts
 
-    def _recent(self, key):
+    def recent(self, key):
         cutoff = time.time() - self.seconds
-        if len(self.hits) > 10000:
-            self.hits = defaultdict(list, {k: v for k, v in self.hits.items() if v[-1] > cutoff})
-        recent = [t for t in self.hits.get(key, ()) if t > cutoff]
-        if recent:
-            self.hits[key] = recent
-        else:
-            self.hits.pop(key, None)
-        return recent
+        return [t for t in self.hits.get(key, []) if t > cutoff]
 
     def blocked(self, key):
-        return len(self._recent(key)) >= self.limit
+        return len(self.recent(key)) >= self.limit
 
     def hit(self, key):
-        self._recent(key)
-        self.hits[key].append(time.time())
+        self.hits[key] = self.recent(key) + [time.time()]
 
     def clear(self, key):
         self.hits.pop(key, None)

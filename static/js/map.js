@@ -11,14 +11,16 @@ let view = "mine";
 let framed = false; // move the map automatically only once, never while someone is looking at it
 
 const cards = document.getElementById("cards");
-const statusText = { online: "Online", offline: "Offline", waiting: "Not set up" };
+const statusText = { online: "Online", offline: "Offline", waiting: "Not set up", lost: "Lost" };
 
 // The map runs underneath the panels, so centre on the part that stays visible.
 function covered() {
   const list = document.querySelector(".map-list").getBoundingClientRect();
   const top = document.getElementById("sos-banners").getBoundingClientRect().bottom;
-  return matchMedia("(max-width: 760px)").matches
-    ? { left: 0, top, bottom: innerHeight - list.top } : { left: list.right, top, bottom: 0 };
+  if (matchMedia("(max-width: 760px)").matches) {
+    return { left: 0, top, bottom: innerHeight - list.top };
+  }
+  return { left: list.right, top, bottom: 0 };
 }
 
 function goTo(latLng, zoom, animate = true) {
@@ -29,7 +31,8 @@ function goTo(latLng, zoom, animate = true) {
 }
 
 function inView(device) {
-  return view === "all" || (view === "mine" ? device.mine : device.circle);
+  if (view === "all") return true;
+  return view === "mine" ? device.mine : device.circle;
 }
 
 function pin(kind) {
@@ -38,21 +41,28 @@ function pin(kind) {
 }
 
 function lostForm(device) {
-  const form = el("form", { method: "post", action: `/devices/${encodeURIComponent(device.id)}/lost` },
+  return el("form", { method: "post", action: `/devices/${encodeURIComponent(device.id)}/lost` },
     el("input", { type: "hidden", name: "csrf_token", value: csrfToken }),
     el("input", { type: "hidden", name: "lost", value: device.lost ? "0" : "1" }),
     el("input", { type: "hidden", name: "from", value: "map" }),
     el("button", { class: "btn" }, device.lost ? "Mark as found" : "Mark as lost"));
-  return form;
 }
 
-function popup(device) {
-  return el("div", { style: "display:contents" },
+function devicePopup(device) {
+  const box = el("div", { style: "display:contents" },
     el("strong", {}, device.name),
     el("span", { class: "muted" }, device.mine ? "Your device" : device.owner),
-    el("span", {}, `Position from ${ago(device.located_at)}`),
-    device.battery !== null && el("span", {}, `Battery ${device.battery}%`),
-    lostForm(device));
+    el("span", {}, `Position from ${ago(device.located_at)}`));
+  if (device.battery !== null) box.append(el("span", {}, `Battery ${device.battery}%`));
+  box.append(lostForm(device));
+  return box;
+}
+
+function sosPopup(event) {
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${event.latitude},${event.longitude}`;
+  return el("div", { style: "display:contents" },
+    el("strong", {}, `SOS: ${event.name}`),
+    el("a", { href: directions, target: "_blank", rel: "noopener" }, "Get directions"));
 }
 
 function select(id) {
@@ -67,22 +77,33 @@ function select(id) {
   renderCards();
 }
 
+function emptyList() {
+  if (view === "circle") {
+    return el("div", { class: "empty" }, el("p", {}, "Nobody else in your circle has added a device yet."));
+  }
+  return el("div", { class: "empty" },
+    el("p", {}, "No devices yet."),
+    el("a", { class: "btn primary", href: "/enroll" }, "Add a device"));
+}
+
+function card(device) {
+  const status = device.lost ? "lost" : device.status;
+  const seen = `seen ${ago(device.last_seen)}`;
+  const details = el("div", { class: "row between small muted" },
+    el("span", {}, device.mine ? `Last ${seen}` : `${device.owner}, ${seen}`));
+  if (device.battery !== null) {
+    details.append(el("span", { class: device.battery <= 15 ? "low" : "" }, `Battery ${device.battery}%`));
+  }
+  return el("button", { class: "device", "aria-pressed": selected === device.id, onclick: () => select(device.id) },
+    el("div", { class: "row between" },
+      el("span", { class: "name" }, device.name),
+      el("span", { class: `pill ${status}` }, statusText[status])),
+    details);
+}
+
 function renderCards() {
   const visible = state.devices.filter(inView);
-  if (!visible.length) {
-    cards.replaceChildren(el("div", { class: "empty" },
-      el("p", {}, view === "circle" ? "Nobody else in your circle has added a device yet." : "No devices yet."),
-      view !== "circle" && el("a", { class: "btn primary", href: "/enroll" }, "Add a device")));
-    return;
-  }
-  cards.replaceChildren(...visible.map((device) =>
-    el("button", { class: "device", "aria-pressed": String(selected === device.id), onclick: () => select(device.id) },
-      el("div", { class: "row between" },
-        el("span", { class: "name" }, device.name),
-        el("span", { class: `pill ${device.lost ? "lost" : device.status}` }, device.lost ? "Lost" : statusText[device.status])),
-      el("div", { class: "row between small muted" },
-        el("span", {}, device.mine ? `Seen ${ago(device.last_seen)}` : `${device.owner}, seen ${ago(device.last_seen)}`),
-        device.battery !== null && el("span", { style: device.battery <= 15 ? "color:#fca5a5" : null }, `Battery ${device.battery}%`)))));
+  cards.replaceChildren(...(visible.length ? visible.map(card) : [emptyList()]));
 }
 
 function renderMap() {
@@ -97,7 +118,7 @@ function renderMap() {
       L.polyline(device.trail, { color: device.lost ? "#fbbf24" : "#818cf8", weight: 3, opacity: 0.6, dashArray: "5 9" }).addTo(layer);
     }
     markers[device.id] = L.marker(at, { icon: pin(device.lost ? "lost" : device.status), title: device.name })
-      .bindPopup(() => popup(device), { autoPan: false }).addTo(layer);
+      .bindPopup(() => devicePopup(device), { autoPan: false }).addTo(layer);
     points.push(at);
   });
 
@@ -105,10 +126,7 @@ function renderMap() {
   state.sos.filter((event) => event.latitude !== null).forEach((event) => {
     const at = [event.latitude, event.longitude];
     markers[`sos-${event.sos_id}`] = L.marker(at, { icon: pin("sos"), zIndexOffset: 1000, title: `SOS: ${event.name}` })
-      .bindPopup(() => el("div", { style: "display:contents" },
-        el("strong", {}, `SOS: ${event.name}`),
-        el("a", { href: `https://www.google.com/maps/dir/?api=1&destination=${event.latitude},${event.longitude}`, target: "_blank", rel: "noopener" }, "Get directions")),
-        { autoPan: false }).addTo(layer);
+      .bindPopup(() => sosPopup(event), { autoPan: false }).addTo(layer);
     points.push(at);
   });
 

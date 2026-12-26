@@ -45,8 +45,9 @@ def heartbeat():
     data = _json()
     if data is None:
         return jsonify(error="Invalid JSON."), 400
-    lat, lon, valid = parse_position(data)
-    if not valid:
+    try:
+        lat, lon = parse_position(data)
+    except ValueError:
         return jsonify(error="Invalid coordinates."), 400
     battery = parse_battery(data.get("battery_level"))
 
@@ -56,7 +57,8 @@ def heartbeat():
             return jsonify(error="Invalid API key."), 403
         cur.execute("SELECT battery_level FROM telemetry WHERE device_id = %s ORDER BY timestamp DESC LIMIT 1",
                     (device["device_id"],))
-        previous = (cur.fetchone() or {}).get("battery_level")
+        last = cur.fetchone()
+        previous = last["battery_level"] if last else None
         cur.execute("""INSERT INTO telemetry (device_id, ip_address, latitude, longitude, battery_level, timestamp)
                        VALUES (%s, %s, %s, %s, %s, %s)""",
                     (device["device_id"], client_ip(), lat, lon, battery, utcnow()))
@@ -64,7 +66,8 @@ def heartbeat():
         cur.execute("SELECT 1 FROM sos_events WHERE device_id = %s AND status IN %s", (device["device_id"], sos.OPEN))
         urgent = bool(device["lost_mode"] or cur.fetchone())
 
-    if battery is not None and battery <= LOW_BATTERY and (previous is None or previous > LOW_BATTERY):
+    was_low = previous is not None and previous <= LOW_BATTERY
+    if battery is not None and battery <= LOW_BATTERY and not was_low:
         alerts.send_later(f"🔋 **Low battery:** `{device['device_name']}` is at {battery}%.")
     notify("devices_changed", {}, device["user_id"], device["circle_id"])
     return jsonify(status="success", interval_seconds=60 if urgent else 300)
@@ -74,7 +77,10 @@ def heartbeat():
 def raise_sos():
     """Raise or update an SOS. Bad or missing coordinates never block it."""
     data = _json() or {}
-    lat, lon, _ = parse_position(data)
+    try:
+        lat, lon = parse_position(data)
+    except ValueError:
+        lat, lon = None, None
     api_key = request.headers.get("X-API-Key", "")
     if api_key and not api_key.startswith("USER_SOS_"):  # USER_SOS_: SOS pages opened before version 3
         with db.cursor() as cur:
@@ -87,7 +93,10 @@ def raise_sos():
     else:
         return jsonify(error="Please sign in."), 401
 
-    info = sos.raise_or_move(user_id, source_id, lat, lon, update_only=bool(data.get("is_breadcrumb")))
+    if data.get("is_breadcrumb"):  # a position update from the SOS page
+        info = sos.update_position(user_id, source_id, lat, lon)
+    else:
+        info = sos.start(user_id, source_id, lat, lon)
     if info is None:
         return jsonify(error="There is no active SOS."), 409
     return jsonify(status="success", sos_id=info["sos_id"])
@@ -97,14 +106,18 @@ def raise_sos():
 @api_login_required
 def acknowledge(event_id):
     info = sos.acknowledge(g.user, event_id)
-    return jsonify(info) if info else (jsonify(error="This SOS is not open."), 404)
+    if not info:
+        return jsonify(error="This SOS is not open."), 404
+    return jsonify(info)
 
 
 @bp.post("/sos/<int:event_id>/resolve")
 @api_login_required
 def resolve(event_id):
     info = sos.resolve(g.user, event_id)
-    return jsonify(info) if info else (jsonify(error="This SOS is not open."), 404)
+    if not info:
+        return jsonify(error="This SOS is not open."), 404
+    return jsonify(info)
 
 
 @bp.post("/sos/cancel")

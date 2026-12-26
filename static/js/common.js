@@ -7,10 +7,9 @@ function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
     if (key === "onclick") node.onclick = value;
-    else if (key === "class") node.className = value;
-    else if (value !== null && value !== undefined && value !== false) node.setAttribute(key, value);
+    else node.setAttribute(key, value);
   }
-  node.append(...children.filter((child) => child !== null && child !== undefined && child !== false));
+  node.append(...children);
   return node;
 }
 
@@ -76,7 +75,7 @@ document.addEventListener("click", async (event) => {
   }
 });
 
-// --- Live state: one source of truth, fetched again whenever the server says something changed ---
+// Devices and open SOS events. Fetched again whenever the server says something changed.
 let state = { devices: [], sos: [] };
 const stateListeners = [];
 let refreshTimer = null;
@@ -84,7 +83,10 @@ let refreshTimer = null;
 async function refresh() {
   try {
     const response = await fetch("/api/state");
-    if (response.status === 401) return void (location.href = "/login");
+    if (response.status === 401) {
+      location.href = "/login";
+      return;
+    }
     if (!response.ok) return;
     state = await response.json();
     renderBanners();
@@ -109,21 +111,36 @@ async function sosAction(event, action, message) {
   refresh();
 }
 
+function bannerText(event) {
+  if (event.status === "acknowledged") return `${event.acknowledged_by} is on the way`;
+  if (event.latitude === null) return `Started ${ago(event.started_at)}. No location yet.`;
+  return `Started ${ago(event.started_at)}`;
+}
+
+function banner(event) {
+  const buttons = el("div", { class: "row" });
+  if (event.latitude !== null) {
+    buttons.append(el("a", { class: "btn", href: `/dashboard#sos-${event.sos_id}` }, "Show on map"));
+  }
+  if (event.status !== "acknowledged") {
+    const answer = () => sosAction(event, "acknowledge", "They can see you are on the way.");
+    buttons.append(el("button", { class: "btn", onclick: answer }, "I'm on my way"));
+  }
+  const resolve = () => {
+    if (confirm(`Is ${event.name} safe? This ends the SOS.`)) sosAction(event, "resolve", "SOS resolved.");
+  };
+  buttons.append(el("button", { class: "btn", onclick: resolve }, "Resolve"));
+
+  return el("div", { class: `sos-banner ${event.status}`, role: "alert" },
+    el("div", {},
+      el("strong", {}, `${event.name} needs help`),
+      el("div", { class: "small" }, bannerText(event))),
+    buttons);
+}
+
 function renderBanners() {
   const others = state.sos.filter((event) => event.user_id !== currentUserId);
-  document.getElementById("sos-banners").replaceChildren(...others.map((event) => {
-    const coming = event.status === "acknowledged";
-    return el("div", { class: `sos-banner ${event.status}`, role: "alert" },
-      el("div", {},
-        el("strong", {}, `${event.name} needs help`),
-        el("div", { class: "small" }, coming ? `${event.acknowledged_by} is on the way`
-          : event.latitude === null ? `Started ${ago(event.started_at)}. No location yet.`
-          : `Started ${ago(event.started_at)}`)),
-      el("div", { class: "row" },
-        event.latitude !== null && el("a", { class: "btn", href: `/dashboard#sos-${event.sos_id}` }, "Show on map"),
-        !coming && el("button", { class: "btn", onclick: () => sosAction(event, "acknowledge", "They can see you are on the way.") }, "I'm on my way"),
-        el("button", { class: "btn", onclick: () => confirm(`Is ${event.name} safe? This ends the SOS.`) && sosAction(event, "resolve", "SOS resolved.") }, "Resolve")));
-  }));
+  document.getElementById("sos-banners").replaceChildren(...others.map(banner));
 }
 
 const socket = window.io ? io() : { on() {} };

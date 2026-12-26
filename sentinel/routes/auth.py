@@ -7,6 +7,7 @@ from ..security import (client_ip, get_user, is_admin_email, login_by_account, l
 bp = Blueprint("auth", __name__)
 
 PREFIXES = ("Mr.", "Mrs.", "Ms.", "Dr.", "Eng.")
+EMAIL_TAKEN = "There is already an account with this email."
 
 
 def _finish(user):
@@ -21,7 +22,9 @@ def _finish(user):
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
-        return redirect(url_for("main.dashboard")) if g.user else render_template("login.html")
+        if g.user:
+            return redirect(url_for("main.dashboard"))
+        return render_template("login.html")
 
     email = request.form.get("email", "").strip().lower()
     ip = client_ip()
@@ -44,40 +47,56 @@ def login():
     return _finish(get_user(row["id"]))
 
 
+def _registration_error(form, password):
+    if signup_by_ip.blocked(client_ip()):
+        return "Too many new accounts from this network. Please try again later."
+    if "@" not in form["email"] or not form["full_name"]:
+        return "Please enter your name and a valid email address."
+    if len(password) < config.MIN_PASSWORD_LENGTH:
+        return f"Use a password of at least {config.MIN_PASSWORD_LENGTH} characters."
+    if password != request.form.get("confirm_password"):
+        return "The passwords do not match."
+    if len(form["phone_number"]) > 50 or any(len(value) > 255 for value in form.values()):
+        return "One of the fields is too long."
+    if is_admin_email(form["email"]):
+        return EMAIL_TAKEN
+    return None
+
+
+def _create_user(form, password):
+    """Returns the new user's id, or None if the email is already in use."""
+    prefix = form["prefix"] if form["prefix"] in PREFIXES else None
+    with db.cursor() as cur:
+        cur.execute(
+            """INSERT INTO users (prefix, full_name, email, phone_number, place_of_stay, password_hash)
+               VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (email) DO NOTHING RETURNING id""",
+            (prefix, form["full_name"], form["email"], form["phone_number"], form["place_of_stay"],
+             generate_password_hash(password)))
+        row = cur.fetchone()
+    return row["id"] if row else None
+
+
 @bp.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "GET":
-        return redirect(url_for("main.dashboard")) if g.user else render_template(
-            "register.html", prefixes=PREFIXES, form={})
+        if g.user:
+            return redirect(url_for("main.dashboard"))
+        return render_template("register.html", prefixes=PREFIXES, form={})
 
-    form = {k: request.form.get(k, "").strip() for k in ("prefix", "full_name", "phone_number", "place_of_stay")}
-    form["email"] = request.form.get("email", "").strip().lower()
+    form = {}
+    for field in ("prefix", "full_name", "email", "phone_number", "place_of_stay"):
+        form[field] = request.form.get(field, "").strip()
+    form["email"] = form["email"].lower()
     password = request.form.get("password", "")
-    error = None
-    if signup_by_ip.blocked(client_ip()):
-        error = "Too many new accounts from this network. Please try again later."
-    elif "@" not in form["email"] or not form["full_name"]:
-        error = "Please enter your name and a valid email address."
-    elif len(password) < config.MIN_PASSWORD_LENGTH:
-        error = f"Use a password of at least {config.MIN_PASSWORD_LENGTH} characters."
-    elif password != request.form.get("confirm_password"):
-        error = "The passwords do not match."
-    elif any(len(form[k]) > n for k, n in
-             (("email", 255), ("full_name", 255), ("phone_number", 50), ("place_of_stay", 255))):
-        error = "One of the fields is too long."
-    user_id = None
-    if not error and not is_admin_email(form["email"]):
-        with db.cursor() as cur:
-            cur.execute(
-                """INSERT INTO users (prefix, full_name, email, phone_number, place_of_stay, password_hash)
-                   VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (email) DO NOTHING RETURNING id""",
-                (form["prefix"] if form["prefix"] in PREFIXES else None, form["full_name"], form["email"],
-                 form["phone_number"], form["place_of_stay"], generate_password_hash(password)))
-            row = cur.fetchone()
-            user_id = row["id"] if row else None
-    if not user_id:
-        return render_template("register.html", prefixes=PREFIXES, form=form,
-                               error=error or "There is already an account with this email."), 400
+
+    error = _registration_error(form, password)
+    if not error:
+        user_id = _create_user(form, password)
+        if not user_id:
+            error = EMAIL_TAKEN
+    if error:
+        return render_template("register.html", prefixes=PREFIXES, form=form, error=error), 400
+
     signup_by_ip.hit(client_ip())
     flash("Welcome to Sentinel! Add your first device to see it on the map.")
     return _finish(get_user(user_id))

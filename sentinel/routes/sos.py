@@ -12,7 +12,11 @@ def page():
     with db.cursor() as cur:
         history = sos.history(cur, g.user)
         open_events = sos.list_open(cur, g.user)
-    mine = next((sos.describe(e) for e in open_events if e["user_id"] == g.user["id"]), None)
+    mine = None
+    for event in open_events:
+        if event["user_id"] == g.user["id"]:
+            mine = sos.describe(event)
+            break
     return render_template("sos.html", section="sos", history=history, mine=mine)
 
 

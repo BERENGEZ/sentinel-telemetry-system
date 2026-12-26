@@ -9,15 +9,32 @@ let timer = null;
 let locationProblem = false;
 
 function show() {
-  const coming = active && active.acknowledged_by;
-  button.className = coming ? "coming" : active ? "sent" : "";
-  button.textContent = coming ? "On the way" : active ? "Sent" : "SOS";
-  statusLine.textContent = coming ? `${active.acknowledged_by} is on the way to you`
-    : active ? "Your SOS has been sent" : "Press to alert your circle";
-  detail.textContent = !active ? "" : locationProblem
-    ? "Your location is not being shared. Allow location access for this site, or call and say where you are."
-    : active.latitude == null ? "Finding your location…" : "Your location updates every 20 seconds while this page is open.";
   safeButton.hidden = !active;
+  if (!active) {
+    button.className = "";
+    button.textContent = "SOS";
+    statusLine.textContent = "Press to alert your circle";
+    detail.textContent = "";
+    return;
+  }
+
+  if (active.acknowledged_by) {
+    button.className = "coming";
+    button.textContent = "On the way";
+    statusLine.textContent = `${active.acknowledged_by} is on the way to you`;
+  } else {
+    button.className = "sent";
+    button.textContent = "Sent";
+    statusLine.textContent = "Your SOS has been sent";
+  }
+
+  if (locationProblem) {
+    detail.textContent = "Your location is not being shared. Allow location access for this site, or call and say where you are.";
+  } else if (active.latitude === null) {
+    detail.textContent = "Finding your location…";
+  } else {
+    detail.textContent = "Your location updates every 20 seconds while this page is open.";
+  }
 }
 
 function position(options) {
@@ -27,22 +44,31 @@ function position(options) {
   });
 }
 
+async function findMe() {
+  try {
+    return await position({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+  } catch {
+    return position({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+  }
+}
+
 async function sendPosition() {
   let coords;
   try {
-    coords = await position({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 })
-      .catch(() => position({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }));
+    coords = await findMe();
     locationProblem = false;
   } catch {
     locationProblem = true;
-    return show();
+    show();
+    return;
   }
   if (!active) return;
+  const { latitude, longitude } = coords;
   try {
-    await post("/api/sos", { latitude: coords.latitude, longitude: coords.longitude, is_breadcrumb: true });
-    if (active) Object.assign(active, { latitude: coords.latitude, longitude: coords.longitude });
+    await post("/api/sos", { latitude, longitude, is_breadcrumb: true });
+    if (active) Object.assign(active, { latitude, longitude });
   } catch (error) {
-    if (error.status === 409) return stop(); // resolved by someone else
+    if (error.status === 409) stop(); // resolved by someone else
   }
   show();
 }
@@ -60,35 +86,44 @@ function stop() {
   show();
 }
 
+// Tries four times, because a phone in trouble may have a poor connection.
+async function sendAlert() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await post("/api/sos");
+    } catch (error) {
+      if (attempt === 4 || error.status === 401) throw error;
+      statusLine.textContent = "Connection problem, trying again…";
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+    }
+  }
+}
+
+function showFailure(error) {
+  button.className = "failed";
+  button.textContent = "Try again";
+  statusLine.textContent = "Your alert was NOT sent";
+  detail.textContent = error.status === 401
+    ? "You are signed out. Reload this page and sign in."
+    : "Check your connection and press again, or call for help.";
+}
+
 button.onclick = async () => {
   if (sending || active) return;
   sending = true;
   button.textContent = "Sending";
   statusLine.textContent = "Sending your alert…";
   if (navigator.vibrate) navigator.vibrate(200);
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const result = await post("/api/sos");
-      active = { sos_id: result.sos_id, latitude: null };
-      break;
-    } catch (error) {
-      if (attempt < 4 && error.status !== 401) {
-        statusLine.textContent = "Connection problem, trying again…";
-        await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
-        continue;
-      }
-      sending = false;
-      button.className = "failed";
-      button.textContent = "Try again";
-      statusLine.textContent = "Your alert was NOT sent";
-      detail.textContent = error.status === 401 ? "You are signed out. Reload this page and sign in."
-        : "Check your connection and press again, or call for help.";
-      return;
-    }
+  try {
+    const result = await sendAlert();
+    active = { sos_id: result.sos_id, latitude: null };
+    show();
+    stream();
+  } catch (error) {
+    showFailure(error);
+  } finally {
+    sending = false;
   }
-  sending = false;
-  show();
-  stream();
 };
 
 safeButton.onclick = async () => {
