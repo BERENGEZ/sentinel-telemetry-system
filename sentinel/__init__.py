@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 from flask import Flask, g, request
@@ -8,6 +9,7 @@ from .security import load_user
 from .util import iso
 
 ROOT = Path(__file__).resolve().parent.parent
+STARTED = int(time.time())
 
 
 def create_app(start_tasks=True):
@@ -36,6 +38,12 @@ def create_app(start_tasks=True):
     @app.context_processor
     def template_globals():
         return {"user": g.get("user"), "public_url": config.PUBLIC_URL}
+
+    @app.url_defaults
+    def static_version(endpoint, values):
+        """Add ?v= to static files, so browsers fetch them again after an update."""
+        if endpoint == "static":
+            values["v"] = STARTED
 
     @app.after_request
     def no_cache(response):
