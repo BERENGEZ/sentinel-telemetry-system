@@ -469,7 +469,7 @@ details[open] > summary { margin-bottom: 14px; }
   z-index: 0;
 }
 #map .leaflet-tile-pane {
-  filter: invert(1) grayscale(1) brightness(1.25) contrast(.78) sepia(.28) hue-rotate(148deg);
+  filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9) grayscale(.4);
 }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { color: var(--text); }
 .leaflet-popup-content-wrapper { border: 1px solid var(--line); }
