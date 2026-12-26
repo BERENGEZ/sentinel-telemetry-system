@@ -1,20 +1,18 @@
 # Sentinel
 
-Sentinel shows where your devices are, tells you when one goes offline or runs low on battery, and lets a family
-circle send and answer SOS alerts. It is a personal project, not an emergency service.
+Sentinel shows my devices on a map, tells me when one goes offline or runs low on battery, and lets my family
+send and answer SOS alerts. It is a personal project, not an emergency service.
 
-## What it does
+Built with Flask, PostgreSQL, Socket.IO and Leaflet, and run with Docker Compose behind a Cloudflare tunnel.
 
-| Section | What it is for |
-| --- | --- |
-| **Map** | Live positions of your devices, your circle's devices and any open SOS |
-| **Devices** | Add, rename, remove, see setup steps, mark as lost |
-| **Circle** | Create or join a private group and invite people |
-| **SOS** | Raise an alert, see its history |
-| **Settings** | Profile, password, sign out, delete account |
-| **Admin** | All users and devices, maintenance mode (administrator only) |
+## Pages
 
-Alerts are also sent to Discord if a webhook is set.
+- **Map**: devices, their recent path and any open SOS
+- **Devices**: add, rename, remove or mark as lost
+- **Circle**: a private family group with invite codes
+- **SOS**: send an alert and see past ones
+- **Settings**: profile, password, delete account
+- **Admin**: users, devices and maintenance mode
 
 ## How the code is organised
 
@@ -25,7 +23,7 @@ sentinel/
   db.py              database connection and tables
   security.py        sign-in, permissions, attempt limits
   devices.py         device queries
-  sos.py             SOS: raise, move, acknowledge, resolve
+  sos.py             SOS: start, update position, acknowledge, resolve
   realtime.py        live updates (Socket.IO)
   alerts.py          Discord messages
   tasks.py           offline check, deleting old locations

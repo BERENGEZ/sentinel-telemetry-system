@@ -1,406 +1,61 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Self-hosted telemetry and personal device tracking platform with opt-in SOS alerts."
-    />
-    <title>Sentinel | Device Tracking & Telemetry</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-      ::-webkit-scrollbar {
-        width: 6px;
-      }
-      ::-webkit-scrollbar-track {
-        background: transparent;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: rgba(82, 82, 91, 0.5);
-        border-radius: 10px;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: rgba(113, 113, 122, 0.8);
-      }
-      @keyframes scanline {
-        0% {
-          transform: translateY(-100%);
-          opacity: 0;
-        }
-        50% {
-          opacity: 0.15;
-        }
-        100% {
-          transform: translateY(100%);
-          opacity: 0;
-        }
-      }
-      .animate-scan {
-        animation: scanline 4s linear infinite;
-      }
-    </style>
-  </head>
+{% extends "base.html" %}
+{% block title %}Device tracking and family SOS{% endblock %}
+{% block head %}<meta name="description" content="See where your devices are and send an SOS to your family. A self-hosted personal project.">{% endblock %}
+{% block body %}
+<div class="landing">
+  <header class="nav-top">
+    <a class="brand" href="/">Sentinel</a>
+    <div class="row">
+      <a class="btn" href="{{ url_for('auth.login') }}">Sign in</a>
+      <a class="btn primary" href="{{ url_for('auth.register') }}">Create account</a>
+    </div>
+  </header>
 
-  <body
-    class="bg-zinc-950 text-zinc-200 font-sans antialiased flex flex-col min-h-screen relative overflow-x-hidden"
-  >
-    <!-- AMBIENT GLOWS -->
-    <div
-      class="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none z-0"
-    ></div>
-    <div
-      class="fixed bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-zinc-500/10 rounded-full blur-[150px] pointer-events-none z-0"
-    ></div>
+  <main>
+    <section class="intro">
+      <h1>Know where your devices are. Reach your family when it matters.</h1>
+      <p class="muted">
+        Sentinel shows your laptops and phones on a map, warns you when one goes offline or runs low on battery,
+        and lets your family send and answer SOS alerts.
+      </p>
+    </section>
 
-    <!-- FROSTED GLASS TOP NAVBAR -->
-    <header
-      class="bg-zinc-900/50 backdrop-blur-2xl border-b border-zinc-800/80 px-6 py-4 flex justify-between items-center shadow-[0_4px_30px_rgba(0,0,0,0.3)] sticky top-0 z-50"
-    >
-      <div class="flex items-center space-x-3">
-        <div
-          class="flex items-center justify-center h-8 w-8 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 shadow-[0_0_15px_rgba(99,102,241,0.2)]"
-        >
-          <svg
-            class="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-            ></path>
-          </svg>
-        </div>
-        <h1 class="font-black tracking-widest uppercase text-sm text-white">
-          Sentinel
-        </h1>
+    <section class="grid">
+      <div class="card">
+        <h2>Map</h2>
+        <p class="muted">See each device's last position, its recent path and its battery level.</p>
       </div>
-      <nav
-        class="flex items-center space-x-3 md:space-x-6 text-xs font-bold uppercase tracking-widest"
-      >
-        <a
-          href="/login"
-          class="text-zinc-400 hover:text-indigo-400 transition-colors hidden sm:block"
-          >Dashboard</a
-        >
-        <a
-          href="/register"
-          class="bg-zinc-800 hover:bg-indigo-600 text-zinc-300 hover:text-white border border-zinc-700 px-4 py-2.5 rounded-lg transition-all"
-          >Create Account</a
-        >
-      </nav>
-    </header>
-
-    <main
-      class="flex-1 w-full max-w-7xl mx-auto px-6 md:px-12 lg:px-16 py-16 md:py-24 relative z-10"
-    >
-      <!-- Top Pill -->
-      <div class="flex justify-center lg:justify-start mb-10">
-        <div
-          class="inline-flex items-center px-4 py-2 bg-zinc-900/80 backdrop-blur-md border border-zinc-800 rounded-full text-[10px] font-extrabold tracking-widest text-indigo-400 shadow-sm uppercase"
-        >
-          <span
-            class="w-2 h-2 rounded-full bg-indigo-500 mr-2 animate-pulse shadow-[0_0_8px_rgba(99,102,241,0.6)]"
-          ></span>
-          Self-Hosted Device Tracking & Telemetry
-        </div>
+      <div class="card">
+        <h2>Alerts</h2>
+        <p class="muted">Get a Discord message when a device stops reporting or its battery is low.</p>
       </div>
-
-      <!-- Hero Section -->
-      <div
-        class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center relative mb-32"
-      >
-        <div class="lg:col-span-6 relative z-20 text-center lg:text-left">
-          <h1
-            class="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-white mb-6 leading-[1.1]"
-          >
-            Total visibility over your
-            <span
-              class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-emerald-400"
-              >personal devices.</span
-            >
-          </h1>
-          <p
-            class="text-base md:text-lg text-zinc-400 leading-relaxed mb-10 font-medium max-w-2xl mx-auto lg:mx-0"
-          >
-            Sentinel is a self-hosted platform for tracking your personal
-            hardware. Monitor live locations and battery vitals in your private
-            vault, and optionally connect with family for emergency SOS alerts.
-          </p>
-
-          <div
-            class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4"
-          >
-            <a
-              href="/login"
-              class="w-full sm:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl shadow-[0_10px_30px_rgba(79,70,229,0.3)] transition transform hover:-translate-y-0.5 text-center"
-              >Dashboard</a
-            >
-            <a
-              href="#features"
-              class="w-full sm:w-auto px-8 py-4 bg-zinc-800/80 hover:bg-zinc-700 backdrop-blur-md border border-zinc-700 text-zinc-300 font-bold text-xs uppercase tracking-widest rounded-xl transition transform hover:-translate-y-0.5 text-center"
-              >View Capabilities</a
-            >
-          </div>
-        </div>
-
-        <!-- How an SOS works (Kept as requested) -->
-        <div
-          class="hidden lg:flex lg:col-span-6 relative justify-end w-full mt-16 lg:mt-0"
-        >
-          <div
-            class="w-full max-w-lg bg-zinc-900/50 backdrop-blur-2xl border border-zinc-700/50 p-8 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] relative overflow-hidden group"
-          >
-            <div
-              class="absolute inset-0 w-full h-full bg-gradient-to-b from-transparent via-white/5 to-transparent opacity-0 group-hover:animate-scan pointer-events-none z-0"
-            ></div>
-            <div
-              class="flex justify-between items-center mb-6 border-b border-zinc-800/80 pb-4 relative z-10"
-            >
-              <span
-                class="text-[10px] font-bold text-zinc-400 uppercase tracking-widest"
-                >How an SOS works</span
-              >
-              <span
-                class="text-[10px] font-bold text-zinc-500 bg-zinc-800/60 px-2 py-1 rounded border border-zinc-700"
-                >Preview</span
-              >
-            </div>
-            <ol class="space-y-4 relative z-10">
-              <li
-                class="bg-zinc-950/60 rounded-xl p-4 border border-zinc-800 flex items-start space-x-4"
-              >
-                <span
-                  class="w-7 h-7 shrink-0 rounded-full bg-red-500/10 text-red-400 border border-red-500/30 flex items-center justify-center text-xs font-black"
-                  >1</span
-                >
-                <div>
-                  <div class="font-extrabold text-zinc-200 text-sm">
-                    Send the alert
-                  </div>
-                  <div class="text-xs text-zinc-500 mt-0.5">
-                    Your GPS position is shared with your Care Circle and
-                    updates every 20 seconds.
-                  </div>
-                </div>
-              </li>
-              <li
-                class="bg-zinc-950/60 rounded-xl p-4 border border-zinc-800 flex items-start space-x-4"
-              >
-                <span
-                  class="w-7 h-7 shrink-0 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-xs font-black"
-                  >2</span
-                >
-                <div>
-                  <div class="font-extrabold text-zinc-200 text-sm">
-                    Someone responds
-                  </div>
-                  <div class="text-xs text-zinc-500 mt-0.5">
-                    A family member taps "I'm on my way" and you see it on your
-                    screen.
-                  </div>
-                </div>
-              </li>
-              <li
-                class="bg-zinc-950/60 rounded-xl p-4 border border-zinc-800 flex items-start space-x-4"
-              >
-                <span
-                  class="w-7 h-7 shrink-0 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center text-xs font-black"
-                  >3</span
-                >
-                <div>
-                  <div class="font-extrabold text-zinc-200 text-sm">
-                    Be found
-                  </div>
-                  <div class="text-xs text-zinc-500 mt-0.5">
-                    A built-in siren helps responders locate you indoors.
-                  </div>
-                </div>
-              </li>
-              <li
-                class="bg-zinc-950/60 rounded-xl p-4 border border-zinc-800 flex items-start space-x-4"
-              >
-                <span
-                  class="w-7 h-7 shrink-0 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-xs font-black"
-                  >4</span
-                >
-                <div>
-                  <div class="font-extrabold text-zinc-200 text-sm">
-                    Stand down
-                  </div>
-                  <div class="text-xs text-zinc-500 mt-0.5">
-                    Either side resolves it, and the incident is saved to the
-                    audit log.
-                  </div>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </div>
+      <div class="card">
+        <h2>Family circle</h2>
+        <p class="muted">Invite your family to share locations and receive each other's SOS alerts.</p>
       </div>
+    </section>
 
-      <!-- Feature Grid (Reordered: Personal Tracking -> Watchdog -> Opt-in SOS) -->
-      <div id="features" class="grid grid-cols-1 md:grid-cols-3 gap-8">
-        <!-- Feature 1: Personal Vault -->
-        <div
-          class="bg-zinc-900/40 backdrop-blur-xl border border-zinc-700/50 p-8 rounded-3xl hover:border-indigo-500/50 transition-all duration-300"
-        >
-          <div
-            class="w-12 h-12 bg-indigo-500/10 text-indigo-400 rounded-xl flex items-center justify-center mb-6 border border-indigo-500/20"
-          >
-            <svg
-              class="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.243-4.243a8 8 0 1111.314 0z"
-              ></path>
-            </svg>
-          </div>
-          <h3 class="text-lg font-bold text-white mb-3">
-            Personal Tracking Vault
-          </h3>
-          <p class="text-zinc-400 text-sm leading-relaxed">
-            Monitor your laptops, phones, and hardware nodes in real-time. View
-            live GPS telemetry and historical location breadcrumbs directly from
-            your dashboard.
-          </p>
-        </div>
+    <section class="card">
+      <h2>How an SOS works</h2>
+      <ol class="steps">
+        <li>You press the SOS button. Your circle is alerted straight away.</li>
+        <li>Your position is shared and updates every 20 seconds while the page is open.</li>
+        <li>Someone taps "I'm on my way" and you see their name on your screen.</li>
+        <li>You can sound a siren to help them find you.</li>
+        <li>Either of you ends the SOS when you are safe.</li>
+      </ol>
+    </section>
 
-        <!-- Feature 2: Watchdog -->
-        <div
-          class="bg-zinc-900/40 backdrop-blur-xl border border-zinc-700/50 p-8 rounded-3xl hover:border-emerald-500/50 transition-all duration-300"
-        >
-          <div
-            class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-xl flex items-center justify-center mb-6 border border-emerald-500/20"
-          >
-            <svg
-              class="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-              ></path>
-            </svg>
-          </div>
-          <h3 class="text-lg font-bold text-white mb-3">Hardware Watchdog</h3>
-          <p class="text-zinc-400 text-sm leading-relaxed">
-            Extract critical hardware vitals. An automated watchdog process
-            alerts you immediately if a device goes offline or its battery drops
-            to critical levels.
-          </p>
-        </div>
+    <p class="muted small">This is a personal project, not an emergency service. In danger, call the emergency services first.</p>
+  </main>
 
-        <!-- Feature 3: Opt-in SOS -->
-        <div
-          class="bg-zinc-900/40 backdrop-blur-xl border border-zinc-700/50 p-8 rounded-3xl hover:border-red-500/50 transition-all duration-300"
-        >
-          <div
-            class="w-12 h-12 bg-red-500/10 text-red-400 rounded-xl flex items-center justify-center mb-6 border border-red-500/20"
-          >
-            <svg
-              class="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              ></path>
-            </svg>
-          </div>
-          <h3 class="text-lg font-bold text-white mb-3">
-            Opt-in Care Circles (SOS)
-          </h3>
-          <p class="text-zinc-400 text-sm leading-relaxed">
-            Create a secure family group to share live locations. Trigger a
-            4-stage SOS workflow with live map broadcasting and responder
-            acknowledgments during emergencies.
-          </p>
-        </div>
-      </div>
-
-      <!-- Disclaimer -->
-      <div class="mt-12 text-center">
-        <p class="text-xs text-zinc-500 font-medium">
-          A personal project, not a commercial or emergency service. Don't rely
-          on it as your only safety measure.
-        </p>
-      </div>
-    </main>
-
-    <!-- FOOTER -->
-    <footer
-      class="mt-auto border-t border-zinc-800/80 bg-zinc-950/80 backdrop-blur-lg pt-10 pb-8 px-6"
-    >
-      <div
-        class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center"
-      >
-        <div class="mb-6 md:mb-0 text-center md:text-left">
-          <div
-            class="flex items-center justify-center md:justify-start space-x-2 mb-2"
-          >
-            <div
-              class="w-3 h-3 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-sm shadow-sm"
-            ></div>
-            <span class="text-sm font-bold text-white tracking-widest uppercase"
-              >Sentinel System</span
-            >
-          </div>
-          <p class="text-xs text-zinc-500 font-medium">
-            Version 2.5 &copy; 2026. Orchestrated on a 3-node K3s cluster.
-          </p>
-        </div>
-        <div class="text-center md:text-right space-y-2">
-          <p
-            class="font-bold text-zinc-400 uppercase tracking-widest text-[10px]"
-          >
-            Architected by Baraka Berenge
-          </p>
-          <div
-            class="flex space-x-4 justify-center md:justify-end text-xs font-bold uppercase tracking-wider"
-          >
-            <a
-              href="https://barakaberenge.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-zinc-500 hover:text-indigo-400 transition-colors"
-              >Portfolio</a
-            >
-            <span class="text-zinc-700">|</span>
-            <a
-              href="https://github.com/BERENGEZ"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-zinc-500 hover:text-indigo-400 transition-colors"
-              >GitHub</a
-            >
-            <span class="text-zinc-700">|</span>
-            <a
-              href="mailto:barakaberenge@gmail.com"
-              class="text-zinc-500 hover:text-indigo-400 transition-colors"
-              >Email</a
-            >
-          </div>
-        </div>
-      </div>
-    </footer>
-  </body>
-</html>
+  <footer class="row between muted small">
+    <span>Built by Baraka Berenge</span>
+    <span class="row">
+      <a href="https://barakaberenge.com">Portfolio</a>
+      <a href="https://github.com/BERENGEZ">GitHub</a>
+      <a href="mailto:barakaberenge@gmail.com">Email</a>
+    </span>
+  </footer>
+</div>
+{% endblock %}

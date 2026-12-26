@@ -51,7 +51,7 @@ if ($geo.Position.Location.IsUnknown -eq $false) {
 $geo.Dispose()
 $payload = @{ latitude = $lat; longitude = $lon; battery_level = $battery } | ConvertTo-Json
 try { Invoke-RestMethod -Uri $URL -Method Post -Headers @{ "X-API-Key" = $API_KEY; "Content-Type" = "application/json" } -Body $payload -TimeoutSec 10 } catch {}
-'@ | Set-Content -Path $script -Encoding UTF8 -Force; $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""; $triggerBoot = New-ScheduledTaskTrigger -AtStartup; $triggerRep = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5); $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Minutes 2); Unregister-ScheduledTask -TaskName "SentinelTelemetry" -Confirm:$false -ErrorAction SilentlyContinue; Register-ScheduledTask -TaskName "SentinelTelemetry" -Action $action -Trigger @($triggerBoot, $triggerRep) -Settings $settings -User "NT AUTHORITY\SYSTEM" -RunLevel Highest | Out-Null; powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "$script"; Write-Host "Sentinel Enterprise Agent installed and running under SYSTEM context." -ForegroundColor Green</pre>
+'@ | Set-Content -Path $script -Encoding UTF8 -Force; $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""; $triggerBoot = New-ScheduledTaskTrigger -AtStartup; $triggerRep = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5); $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Minutes 2); Unregister-ScheduledTask -TaskName "SentinelTelemetry" -Confirm:$false -ErrorAction SilentlyContinue; Register-ScheduledTask -TaskName "SentinelTelemetry" -Action $action -Trigger @($triggerBoot, $triggerRep) -Settings $settings -User "NT AUTHORITY\SYSTEM" -RunLevel Highest | Out-Null; powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "$script"; Write-Host "Sentinel is installed and running." -ForegroundColor Green</pre>
   </details>
 
   <details class="card" {% if platform == 'linux' %}open{% endif %}>
@@ -86,7 +86,7 @@ chmod +x ~/.sentinel/tracker.sh
 mkdir -p ~/.config/systemd/user
 cat << 'EOF' > ~/.config/systemd/user/sentinel.service
 [Unit]
-Description=Sentinel Device Telemetry Agent
+Description=Sentinel tracker
 After=network-online.target
 
 [Service]
@@ -95,7 +95,7 @@ ExecStart=%h/.sentinel/tracker.sh
 EOF
 cat << 'EOF' > ~/.config/systemd/user/sentinel.timer
 [Unit]
-Description=Run Sentinel Tracker every 5 minutes
+Description=Run the Sentinel tracker every 5 minutes
 
 [Timer]
 OnBootSec=1min
@@ -109,7 +109,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now sentinel.timer
 loginctl enable-linger $USER 2>/dev/null
 ~/.sentinel/tracker.sh
-echo "Sentinel Linux Background Daemon Active."</pre>
+echo "Sentinel is installed and running."</pre>
   </details>
 
   <details class="card" {% if platform == 'mobile' %}open{% endif %}>
