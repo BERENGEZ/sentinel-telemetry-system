@@ -5,48 +5,56 @@
 <div class="landing">
   <header class="nav-top">
     <a class="brand" href="/">Sentinel</a>
-    <div class="row">
-      <a class="btn" href="{{ url_for('auth.login') }}">Sign in</a>
-      <a class="btn primary" href="{{ url_for('auth.register') }}">Create account</a>
-    </div>
+    <a class="btn" href="{{ url_for('auth.login') }}">Sign in</a>
   </header>
 
   <main>
-    <section class="intro">
-      <h1>Know where your devices are. Reach your family when it matters.</h1>
-      <p class="muted">
-        Sentinel shows your laptops and phones on a map, warns you when one goes offline or runs low on battery,
-        and lets your family send and answer SOS alerts.
-      </p>
-    </section>
-
-    <section class="grid">
-      <div class="card">
-        <h2>Map</h2>
-        <p class="muted">See each device's last position, its recent path and its battery level.</p>
-      </div>
-      <div class="card">
-        <h2>Alerts</h2>
-        <p class="muted">Get a Discord message when a device stops reporting or its battery is low.</p>
-      </div>
-      <div class="card">
-        <h2>Family circle</h2>
-        <p class="muted">Invite your family to share locations and receive each other's SOS alerts.</p>
+    <section class="hero">
+      <h1>Your devices and your family, on one map</h1>
+      <p class="muted">See where your laptops and phones are, know when one goes offline, and call your family for help with one button.</p>
+      <div class="row">
+        <a class="btn primary" href="{{ url_for('auth.register') }}">Create account</a>
+        <a class="btn" href="#sos">How the SOS works</a>
       </div>
     </section>
 
-    <section class="card">
-      <h2>How an SOS works</h2>
-      <ol class="steps">
-        <li>You press the SOS button. Your circle is alerted straight away.</li>
-        <li>Your position is shared and updates every 20 seconds while the page is open.</li>
-        <li>Someone taps "I'm on my way" and you see their name on your screen.</li>
-        <li>You can sound a siren to help them find you.</li>
-        <li>Either of you ends the SOS when you are safe.</li>
-      </ol>
+    <div class="frame">
+      <img src="{{ url_for('static', filename='img/map.webp') }}" width="1280" height="720" alt="The Sentinel map with three devices in Rome">
+    </div>
+
+    <section class="features">
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>
+        <h2>Find a device</h2>
+        <p class="muted">See its last position, where it has been and how much battery is left. Mark it as lost to get updates every minute.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9zM10 20a2.200 2.200 0 0 0 4 0"/></svg>
+        <h2>Get a warning</h2>
+        <p class="muted">Sentinel sends a Discord message when a device stops reporting or its battery drops to 15%.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/></svg>
+        <h2>Share with family</h2>
+        <p class="muted">Invite people to a private circle, see each other's devices and get each other's SOS alerts.</p>
+      </div>
     </section>
 
-    <p class="muted small">This is a personal project, not an emergency service. In danger, call the emergency services first.</p>
+    <section class="sos-story" id="sos">
+      <div>
+        <h2>One button when something goes wrong</h2>
+        <ol>
+          <li>Press SOS. Your circle is alerted straight away.</li>
+          <li>Your position is shared and updated every 20 seconds.</li>
+          <li>Someone taps "I'm on my way" and you see who is coming.</li>
+          <li>Sound the siren to help them find you.</li>
+        </ol>
+        <p class="muted small">Sentinel is a personal project, not an emergency service. In danger, call the emergency services first.</p>
+      </div>
+      <div class="frame">
+        <img src="{{ url_for('static', filename='img/sos.webp') }}" width="390" height="720" loading="lazy" alt="The SOS page on a phone, showing that a family member is on the way">
+      </div>
+    </section>
   </main>
 
   <footer class="row between muted small">

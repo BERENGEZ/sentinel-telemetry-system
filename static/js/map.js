@@ -115,7 +115,7 @@ function renderMap() {
   state.devices.filter((device) => inView(device) && device.latitude !== null).forEach((device) => {
     const at = [device.latitude, device.longitude];
     if (device.trail.length > 1) {
-      L.polyline(device.trail, { color: device.lost ? "#fbbf24" : "#818cf8", weight: 3, opacity: 0.6, dashArray: "5 9" }).addTo(layer);
+      L.polyline(device.trail, { color: device.lost ? "#fbbf24" : "#7fc0d6", weight: 3, opacity: 0.6, dashArray: "5 9" }).addTo(layer);
     }
     markers[device.id] = L.marker(at, { icon: pin(device.lost ? "lost" : device.status), title: device.name })
       .bindPopup(() => devicePopup(device), { autoPan: false }).addTo(layer);
